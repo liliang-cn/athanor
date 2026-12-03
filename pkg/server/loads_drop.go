@@ -9,6 +9,9 @@ import (
 	"net/http"
 	"strings"
 
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
+
 	alchemycdb "github.com/liliang-cn/alchemy/connectors/cortexdb"
 	"github.com/liliang-cn/cortexdb/v2/pkg/authz"
 )
@@ -77,40 +80,61 @@ func (s *Server) handleLoadDrop(w http.ResponseWriter, r *http.Request, name str
 		httpError(w, http.StatusBadRequest, "body: "+err.Error())
 		return
 	}
-	if strings.TrimSpace(req.By) == "" {
-		httpError(w, http.StatusBadRequest,
-			"a removal must name who is removing it: what this takes is not recoverable from anything else here, "+
-				"and the ledger entry is the only place the answer will survive")
-		return
-	}
-	if strings.TrimSpace(req.Why) == "" {
-		httpError(w, http.StatusBadRequest,
-			"a removal must say why: the records are gone afterwards and the reason is what a later reader has instead of them")
-		return
-	}
-
-	report, err := alchemycdb.New(s.db, alchemycdb.Options{RunID: name}).Drop(r.Context())
+	out, err := s.drop(r.Context(), key, name, req)
 	if err != nil {
-		if errors.Is(err, alchemycdb.ErrNoRun) {
-			httpError(w, http.StatusNotFound, err.Error())
-			return
-		}
-		httpError(w, http.StatusInternalServerError, fmt.Sprintf("drop %s: %v", name, err))
+		httpError(w, statusHTTP(err), status.Convert(err).Message())
 		return
 	}
-
 	// Same ordering as a load: the removal happened, and the record of it is
 	// not allowed to undo it. A ledger write that fails leaves a load that is
 	// gone, so the failure is reported in the answer and the status stays 200.
-	answer := map[string]any{"load": name, "by": strings.TrimSpace(req.By), "actor": key.ID, "removed": report}
-	if decision, err := s.recordDrop(r.Context(), key.ID, name, req, report); err != nil {
-		log.Printf("athanor: ledger: drop %s: %v", name, err)
-		answer["ledger_error"] = err.Error()
+	answer := map[string]any{"load": name, "by": strings.TrimSpace(req.By), "actor": key.ID, "removed": out.Report}
+	if out.LedgerError != "" {
+		answer["ledger_error"] = out.LedgerError
 	} else {
-		answer["decision"] = decision
+		answer["decision"] = out.Decision
 	}
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(answer)
+}
+
+// dropOutcome is what a drop did, for either door to render.
+type dropOutcome struct {
+	Report      alchemycdb.Report
+	Decision    string
+	LedgerError string
+}
+
+// drop is the removal behind DELETE /athanor/loads/{name} and athanor.v1
+// DropLoad. The caller is already authorized; refusals are gRPC statuses.
+func (s *Server) drop(ctx context.Context, key authz.Key, name string, req loadDropRequest) (dropOutcome, error) {
+	if name == "" {
+		return dropOutcome{}, status.Error(codes.InvalidArgument, "the load to remove is required")
+	}
+	if strings.TrimSpace(req.By) == "" {
+		return dropOutcome{}, status.Error(codes.InvalidArgument,
+			"a removal must name who is removing it: what this takes is not recoverable from anything else here, "+
+				"and the ledger entry is the only place the answer will survive")
+	}
+	if strings.TrimSpace(req.Why) == "" {
+		return dropOutcome{}, status.Error(codes.InvalidArgument,
+			"a removal must say why: the records are gone afterwards and the reason is what a later reader has instead of them")
+	}
+	report, err := alchemycdb.New(s.db, alchemycdb.Options{RunID: name}).Drop(ctx)
+	if err != nil {
+		if errors.Is(err, alchemycdb.ErrNoRun) {
+			return dropOutcome{}, status.Error(codes.NotFound, err.Error())
+		}
+		return dropOutcome{}, status.Errorf(codes.Internal, "drop %s: %v", name, err)
+	}
+	out := dropOutcome{Report: report}
+	if decision, err := s.recordDrop(ctx, key.ID, name, req, report); err != nil {
+		log.Printf("athanor: ledger: drop %s: %v", name, err)
+		out.LedgerError = err.Error()
+	} else {
+		out.Decision = decision
+	}
+	return out, nil
 }
 
 // recordDrop writes the removal into the ledger.

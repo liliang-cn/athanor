@@ -23,7 +23,9 @@ go build ./cmd/athanor
 ./athanor -db ./brain.db -keys ./keys.json
 ```
 
-Two ports: gRPC on `127.0.0.1:47831` carrying `alchemy.v1` and `cortexdb.v1`,
+Two ports: gRPC on `127.0.0.1:47831` carrying `alchemy.v1`, `cortexdb.v1` and
+`athanor.v1` (loads, drops and vocabulary versions: the same acts as the REST
+routes under `/athanor/`, under the same key policy and into the same ledger),
 HTTP on `127.0.0.1:47832` carrying their REST translations, the review UI
 (`/ui`), the live graph (`/graph/`), metrics (`/metrics`) and the front page.
 `deploy/` has a hardened systemd unit and a container image whose healthcheck is
@@ -328,7 +330,8 @@ Four things it does not do, said here rather than discovered:
 
 | | |
 |---|---|
-| `pkg/server` | the assembly: one policy over two services, and the load |
+| `pkg/server` | the assembly: one policy over three services, and the load |
+| `proto/athanor/v1` | the governance acts over gRPC (`make proto` regenerates) |
 | `pkg/ontologies` | vocabulary versions and the signed acts on them |
 | `pkg/rules` | declared rules, who put them in force, and every firing |
 | `pkg/livedb` | plans over a live database, the signature, the run, the follow |

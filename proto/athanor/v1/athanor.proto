@@ -1,0 +1,170 @@
+syntax = "proto3";
+
+// athanor.v1 is the governance half of Athanor over gRPC: the acts that change
+// what the brain stands on (a load, a drop, a vocabulary's versions), beside
+// alchemy.v1 (the pipeline) and cortexdb.v1 (the brain itself) on the same
+// port, under the same key policy and into the same ledger as their REST
+// routes under /athanor/. Both doors call one implementation.
+package athanor.v1;
+
+option go_package = "github.com/liliang-cn/athanor/proto/athanor/v1;athanorv1";
+
+service Athanor {
+  // Load puts a finished job into the brain under a name. A job still held
+  // for review is refused with FAILED_PRECONDITION, one still running the
+  // same; a name that holds a different graph is ALREADY_EXISTS unless
+  // replace is set.
+  rpc Load(LoadRequest) returns (LoadResponse);
+  // ListLoads is what the brain holds, newest first.
+  rpc ListLoads(ListLoadsRequest) returns (ListLoadsResponse);
+  // DropLoad removes one load. It names a person and a reason.
+  rpc DropLoad(DropLoadRequest) returns (DropLoadResponse);
+
+  // DraftOntology records a vocabulary document as a draft version.
+  rpc DraftOntology(DraftOntologyRequest) returns (OntologyVersion);
+  // GetOntology is one version by id.
+  rpc GetOntology(GetOntologyRequest) returns (OntologyVersion);
+  // CurrentOntology is the published version of a lineage: its document is
+  // what goes into the next CreateJob. NOT_FOUND when none is published.
+  rpc CurrentOntology(CurrentOntologyRequest) returns (OntologyVersion);
+  // ListOntologies is every version, of one lineage or of all.
+  rpc ListOntologies(ListOntologiesRequest) returns (ListOntologiesResponse);
+  // PublishOntology makes a version current and retires its lineage's
+  // previous one.
+  rpc PublishOntology(PublishOntologyRequest) returns (PublishOntologyResponse);
+}
+
+message LoadRequest {
+  string job = 1;
+  // load names the import in the brain; empty takes the job id.
+  string load = 2;
+  // collection is where chunk embeddings go; empty is the connector default.
+  string collection = 3;
+  bool replace = 4;
+}
+
+// Loss is something the load could not write, and why.
+message Loss {
+  string what = 1;
+  int64 count = 2;
+  string why = 3;
+}
+
+message LoadReport {
+  string digest = 1;
+  bool converged = 2;
+  int64 entities = 3;
+  int64 corroborated = 4;
+  int64 relations = 5;
+  int64 chunks = 6;
+  int64 vectors = 7;
+  int64 violations = 8;
+  int64 duplicates = 9;
+  int64 guesses = 10;
+  int64 unread = 11;
+  int64 supersessions = 12;
+  int64 batches = 13;
+  repeated Loss lost = 14;
+}
+
+message LoadResponse {
+  string job = 1;
+  string load = 2;
+  // by is the key that loaded it.
+  string by = 3;
+  LoadReport report = 4;
+  // decision is the ledger entry; empty when the ledger write failed, which
+  // never undoes the load (ledger_error says why).
+  string decision = 5;
+  string ledger_error = 6;
+  // derived is how many edges the rules in force drew again on what this
+  // load replaced; rules_error names any rule that failed to.
+  int64 derived = 7;
+  string rules_error = 8;
+}
+
+message ListLoadsRequest {}
+
+message LoadCounts {
+  int64 entities = 1;
+  int64 relations = 2;
+  int64 chunks = 3;
+  int64 violations = 4;
+  int64 unread = 5;
+}
+
+message LoadEntry {
+  string name = 1;
+  string digest = 2;
+  // RFC 3339; finished is empty for a load that died mid-write.
+  string started = 3;
+  string finished = 4;
+  LoadCounts counts = 5;
+}
+
+message ListLoadsResponse {
+  repeated LoadEntry loads = 1;
+}
+
+message DropLoadRequest {
+  string load = 1;
+  // by is the person removing it, why the reason. Both required.
+  string by = 2;
+  string why = 3;
+}
+
+message DropLoadResponse {
+  string load = 1;
+  string digest = 2;
+  string decision = 3;
+  string ledger_error = 4;
+}
+
+message OntologyVersion {
+  // id is name@version, the id alchemy stamps on every record it checked.
+  string id = 1;
+  string lineage = 2;
+  // state: draft | proposed | approved | published | retired
+  string state = 3;
+  string parent = 4;
+  // document is the ontology JSON, as CreateJob takes it.
+  bytes document = 5;
+  string created_by = 6;
+  string created_at = 7;
+}
+
+message DraftOntologyRequest {
+  bytes document = 1;
+  string note = 2;
+}
+
+message GetOntologyRequest {
+  string id = 1;
+}
+
+message CurrentOntologyRequest {
+  string lineage = 1;
+}
+
+message ListOntologiesRequest {
+  // lineage narrows the list; empty lists every lineage.
+  string lineage = 1;
+}
+
+message ListOntologiesResponse {
+  repeated OntologyVersion versions = 1;
+}
+
+message PublishOntologyRequest {
+  string id = 1;
+  // by is who decided; empty takes the key's id.
+  string by = 2;
+  string note = 3;
+}
+
+message PublishOntologyResponse {
+  OntologyVersion version = 1;
+  // retired is the version this one replaced, if any.
+  string retired = 2;
+  string by = 3;
+}

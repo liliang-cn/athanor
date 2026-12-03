@@ -127,6 +127,13 @@ func (s *Server) unaryAuth() grpc.UnaryServerInterceptor {
 	cortex := rpcserver.AuthInterceptor(s.keys, s.db)
 	pipeline := s.alchemy.UnaryInterceptor()
 	return func(ctx context.Context, req any, info *grpc.UnaryServerInfo, handler grpc.UnaryHandler) (any, error) {
+		if strings.HasPrefix(info.FullMethod, athanorPrefix) {
+			key, err := s.authorizeAthanor(ctx, info.FullMethod)
+			if err != nil {
+				return nil, err
+			}
+			return handler(withCallerKey(ctx, key), req)
+		}
 		if !strings.HasPrefix(info.FullMethod, alchemyPrefix) {
 			return cortex(ctx, req, info, handler)
 		}

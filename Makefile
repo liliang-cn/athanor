@@ -2,7 +2,7 @@
 # order that matters: the bundle is emitted into pkg/server/web_dist, which the
 # Go binary embeds, so a Go build that ran first would carry the previous one.
 
-.PHONY: all ui server test lint clean
+.PHONY: all ui server proto test lint clean
 
 all: ui server
 
@@ -13,6 +13,12 @@ ui:
 ## server: build the binary (carries whatever web_dist currently holds)
 server:
 	go build ./...
+
+## proto: regenerate the athanor.v1 stubs (protoc, protoc-gen-go, protoc-gen-go-grpc)
+proto:
+	protoc -I proto --go_out=. --go_opt=module=github.com/liliang-cn/athanor \
+		--go-grpc_out=. --go-grpc_opt=module=github.com/liliang-cn/athanor \
+		proto/athanor/v1/athanor.proto
 
 ## test: the gates — race detector on, vet included
 test:

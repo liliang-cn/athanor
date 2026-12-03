@@ -78,6 +78,50 @@ func (s *Server) handleLoads(w http.ResponseWriter, r *http.Request) {
 		httpError(w, http.StatusBadRequest, "job is required")
 		return
 	}
+	out, err := s.load(r.Context(), key, req)
+	if err != nil {
+		httpError(w, statusHTTP(err), status.Convert(err).Message())
+		return
+	}
+	answer := map[string]any{
+		"job":    out.Job,
+		"load":   out.Load,
+		"by":     out.By,
+		"report": out.Report,
+	}
+	if len(out.Fired) > 0 {
+		answer["rules"] = out.Fired
+		answer["derived"] = derivedCount(out.Fired)
+		if msg := refireErrors(out.Fired); msg != "" {
+			answer["rules_error"] = msg
+		}
+	}
+	if out.LedgerError != "" {
+		answer["ledger_error"] = out.LedgerError
+	} else {
+		answer["decision"] = out.Decision
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(answer)
+}
+
+// loadOutcome is what a load did, for either door to render.
+type loadOutcome struct {
+	Job, Load, By string
+	Report        sink.Report
+	Fired         []refiring
+	Decision      string
+	LedgerError   string
+}
+
+// load is the act itself, behind both POST /athanor/loads and athanor.v1
+// Load: the caller is already authorized, and every refusal comes back as a
+// gRPC status the HTTP door translates (statusHTTP).
+func (s *Server) load(ctx context.Context, key authz.Key, req loadRequest) (loadOutcome, error) {
+	req.Job = strings.TrimSpace(req.Job)
+	if req.Job == "" {
+		return loadOutcome{}, status.Error(codes.InvalidArgument, "job is required")
+	}
 	if req.Load == "" {
 		req.Load = req.Job
 	}
@@ -85,37 +129,31 @@ func (s *Server) handleLoads(w http.ResponseWriter, r *http.Request) {
 	// Through the service's own gate, with the process's credential: the
 	// caller was authorized above, and GetResult is what decides whether a
 	// job is finished. A held job comes back as an error, not a graph.
-	ctx := withInternalToken(r.Context(), s.internal)
+	pctx := withInternalToken(ctx, s.internal)
 	// By pages, always (pages.go). A small graph is one page, so this is not a
 	// second reader for the large case — it is the reader, and the refusals
 	// are the same ones GetResult made because both go through the pipeline's
 	// own finished() check.
-	result, err := s.resultOf(ctx, req.Job)
+	result, err := s.resultOf(pctx, req.Job)
 	if err != nil {
-		st, _ := status.FromError(err)
-		switch st.Code() {
-		case codes.NotFound:
-			httpError(w, http.StatusNotFound, st.Message())
-		case codes.FailedPrecondition:
-			// Held, or still running. The message names which.
-			httpError(w, http.StatusConflict, st.Message())
-		default:
-			httpError(w, http.StatusBadGateway, err.Error())
+		// NotFound, or FailedPrecondition for a job held or still running
+		// (the message names which), pass through as they are; anything else
+		// is the pipeline failing under us.
+		if st, ok := status.FromError(err); ok && (st.Code() == codes.NotFound || st.Code() == codes.FailedPrecondition) {
+			return loadOutcome{}, err
 		}
-		return
+		return loadOutcome{}, status.Error(codes.Unavailable, err.Error())
 	}
 
 	loader := alchemycdb.New(s.db, alchemycdb.Options{RunID: req.Load, Collection: req.Collection})
-	report, err := sink.Load(r.Context(), loader, result, sink.Options{Load: req.Load, Replace: req.Replace})
+	report, err := sink.Load(ctx, loader, result, sink.Options{Load: req.Load, Replace: req.Replace})
 	if err != nil {
 		// The name already holds a different graph and Replace was not
 		// said: a refusal, not a failure, and the caller can say Replace.
 		if errors.Is(err, sink.ErrExists) {
-			httpError(w, http.StatusConflict, err.Error())
-			return
+			return loadOutcome{}, status.Error(codes.AlreadyExists, err.Error())
 		}
-		httpError(w, http.StatusInternalServerError, fmt.Sprintf("load %s: %v", req.Load, err))
-		return
+		return loadOutcome{}, status.Errorf(codes.Internal, "load %s: %v", req.Load, err)
 	}
 	// The graph is in the brain. Everything from here is the record of that,
 	// and the record is not allowed to undo it: a ledger write that fails
@@ -126,29 +164,15 @@ func (s *Server) handleLoads(w http.ResponseWriter, r *http.Request) {
 	// The rules that are in force drew edges on the entities this load just
 	// replaced, and those went with them. Putting them back is part of
 	// loading, not a thing to remember afterwards (refire.go).
-	fired := s.refirePublished(r.Context(), key.ID, "load "+req.Load)
-
-	answer := map[string]any{
-		"job":    req.Job,
-		"load":   req.Load,
-		"by":     key.ID,
-		"report": report,
-	}
-	if len(fired) > 0 {
-		answer["rules"] = fired
-		answer["derived"] = derivedCount(fired)
-		if msg := refireErrors(fired); msg != "" {
-			answer["rules_error"] = msg
-		}
-	}
-	if decision, err := s.recordLoad(r.Context(), key.ID, req, report); err != nil {
+	out := loadOutcome{Job: req.Job, Load: req.Load, By: key.ID, Report: report}
+	out.Fired = s.refirePublished(ctx, key.ID, "load "+req.Load)
+	if decision, err := s.recordLoad(ctx, key.ID, req, report); err != nil {
 		log.Printf("athanor: ledger: load %s of job %s: %v", req.Load, req.Job, err)
-		answer["ledger_error"] = err.Error()
+		out.LedgerError = err.Error()
 	} else {
-		answer["decision"] = decision
+		out.Decision = decision
 	}
-	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(answer)
+	return out, nil
 }
 
 // recordLoad writes the load into the ledger and reports the entry's id.

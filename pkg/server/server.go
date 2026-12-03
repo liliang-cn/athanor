@@ -29,6 +29,7 @@ import (
 	"github.com/liliang-cn/alchemy/pkg/runner"
 	"github.com/liliang-cn/alchemy/pkg/service"
 	alchemyv1 "github.com/liliang-cn/alchemy/proto/alchemy/v1"
+	athanorv1 "github.com/liliang-cn/athanor/proto/athanor/v1"
 
 	"github.com/liliang-cn/cortexdb/v2/pkg/authz"
 	"github.com/liliang-cn/cortexdb/v2/pkg/cortexdb"
@@ -147,6 +148,7 @@ func New(ctx context.Context, opts Options) (*Server, error) {
 		grpc.ChainStreamInterceptor(s.streamAuth(), s.ledgerStream()),
 	)
 	alchemyv1.RegisterAlchemyServer(s.grpc, svc)
+	athanorv1.RegisterAthanorServer(s.grpc, athanorService{s: s})
 	backupDir := opts.BackupDir
 	if backupDir == "" && !isDSN(opts.DBPath) {
 		backupDir = filepath.Dir(opts.DBPath)
