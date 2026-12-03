@@ -25,6 +25,7 @@ var alchemyAccess = map[string]authz.Access{
 	alchemyPrefix + "UploadSource": authz.Write,
 	alchemyPrefix + "CreateJob":    authz.Write,
 	alchemyPrefix + "GetJob":       authz.Read,
+	alchemyPrefix + "ListJobs":     authz.Read,
 	alchemyPrefix + "WatchJob":     authz.Read,
 	alchemyPrefix + "GetResult":    authz.Read,
 	alchemyPrefix + "StreamResult": authz.Read,
