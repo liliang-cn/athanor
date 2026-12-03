@@ -80,6 +80,9 @@ func TestTheGRPCDoorKeepsThePolicy(t *testing.T) {
 	if _, err := c.Load(asKey("op-secret"), &athanorv1.LoadRequest{Job: "no-such-job"}); status.Code(err) != codes.NotFound {
 		t.Fatalf("an unknown job answered %v, want NotFound", err)
 	}
+	if _, err := c.Load(asKey("op-secret"), &athanorv1.LoadRequest{Job: jobID, Load: "a/b"}); status.Code(err) != codes.InvalidArgument {
+		t.Fatalf("a load name no URL can address answered %v, want InvalidArgument", err)
+	}
 	if _, err := c.ListLoads(asKey("ro-secret"), &athanorv1.ListLoadsRequest{}); err != nil {
 		t.Fatalf("a reader could not list: %v", err)
 	}

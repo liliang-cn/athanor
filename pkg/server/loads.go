@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"regexp"
 	"sort"
 	"strings"
 
@@ -105,6 +106,9 @@ func (s *Server) handleLoads(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(answer)
 }
 
+// loadName is what a load may be called: one URL path segment as it is.
+var loadName = regexp.MustCompile(`^[A-Za-z0-9._~@-]{1,200}$`)
+
 // loadOutcome is what a load did, for either door to render.
 type loadOutcome struct {
 	Job, Load, By string
@@ -124,6 +128,12 @@ func (s *Server) load(ctx context.Context, key authz.Key, req loadRequest) (load
 	}
 	if req.Load == "" {
 		req.Load = req.Job
+	}
+	if !loadName.MatchString(req.Load) {
+		// A load is named in DELETE /athanor/loads/{name} and in the catalogue's
+		// links: a "/" would split the name, and a load nobody can address is
+		// one nobody can take back out.
+		return loadOutcome{}, status.Errorf(codes.InvalidArgument, "load name %q must be 1-200 of A-Z a-z 0-9 . _ ~ @ -", req.Load)
 	}
 
 	// Through the service's own gate, with the process's credential: the
