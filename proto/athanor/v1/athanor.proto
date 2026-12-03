@@ -32,6 +32,27 @@ service Athanor {
   // PublishOntology makes a version current and retires its lineage's
   // previous one.
   rpc PublishOntology(PublishOntologyRequest) returns (PublishOntologyResponse);
+
+  // A database somebody else runs: the same workflow as /athanor/livedb. A
+  // plan is proposed by reading the database's schema, amended, signed over
+  // the hash the signer read, and only a signed plan runs. The credential is
+  // carried by ProposeLivedbPlan and RunLivedbPlan and never stored or
+  // returned; a host outside ATHANOR_LIVEDB_HOSTS is PERMISSION_DENIED.
+  rpc ProposeLivedbPlan(ProposeLivedbPlanRequest) returns (LivedbPlan);
+  // AmendLivedbPlan changes a draft's treatments; a signed plan is
+  // FAILED_PRECONDITION.
+  rpc AmendLivedbPlan(AmendLivedbPlanRequest) returns (LivedbPlan);
+  // SignLivedbPlan puts a plan in force. A hash that is not the plan's is
+  // FAILED_PRECONDITION.
+  rpc SignLivedbPlan(SignLivedbPlanRequest) returns (LivedbPlan);
+  rpc GetLivedbPlan(GetLivedbPlanRequest) returns (LivedbPlan);
+  rpc ListLivedbPlans(ListLivedbPlansRequest) returns (ListLivedbPlansResponse);
+  // RunLivedbPlan imports what a signed plan permits; unsigned is
+  // FAILED_PRECONDITION. Facts it writes carry _source athanor:livedb:<plan>
+  // and _run the run's id.
+  rpc RunLivedbPlan(RunLivedbPlanRequest) returns (LivedbRun);
+  // ListLivedbRuns is a plan's runs, newest first.
+  rpc ListLivedbRuns(ListLivedbRunsRequest) returns (ListLivedbRunsResponse);
 }
 
 message LoadRequest {
@@ -167,4 +188,93 @@ message PublishOntologyResponse {
   // retired is the version this one replaced, if any.
   string retired = 2;
   string by = 3;
+}
+
+// LivedbPlan is a plan with the fields a client branches on, and the whole
+// plan (redacted: never a credential) as the JSON the REST door answers.
+message LivedbPlan {
+  string id = 1;
+  string source_key = 2;
+  // state: draft | signed | superseded
+  string state = 3;
+  // hash is what a signature must name.
+  string hash = 4;
+  bytes plan_json = 5;
+}
+
+message ProposeLivedbPlanRequest {
+  // driver: postgres | mysql
+  string driver = 1;
+  string dsn = 2;
+  string schema = 3;
+  // tables narrows the plan; empty reads every table in the schema.
+  repeated string tables = 4;
+  // options_json is livedb.ProposeOptions as JSON; empty takes the defaults.
+  bytes options_json = 5;
+}
+
+message AmendLivedbPlanRequest {
+  string id = 1;
+  // changes_json is a JSON array of livedb.Change.
+  bytes changes_json = 2;
+  // by is the person overriding the classifier; empty takes the key's id.
+  string by = 3;
+}
+
+message SignLivedbPlanRequest {
+  string id = 1;
+  string hash = 2;
+  string by = 3;
+  string note = 4;
+}
+
+message GetLivedbPlanRequest {
+  string id = 1;
+}
+
+message ListLivedbPlansRequest {
+  string source_key = 1;
+  string state = 2;
+  int32 limit = 3;
+}
+
+message ListLivedbPlansResponse {
+  repeated LivedbPlan plans = 1;
+}
+
+message RunLivedbPlanRequest {
+  string plan = 1;
+  string dsn = 2;
+  bool dry_run = 3;
+  // retrieval also makes every row retrievable text, one embedding each.
+  bool retrieval = 4;
+  // namespace is the RAG namespace; empty takes the plan id.
+  string namespace = 5;
+}
+
+message LivedbRun {
+  string id = 1;
+  string plan = 2;
+  int64 rows_read = 3;
+  int64 triples = 4;
+  int64 chunks = 5;
+  int64 skipped = 6;
+  repeated string drift = 7;
+  repeated string gone = 8;
+  repeated string errors = 9;
+  // RFC 3339
+  string started_at = 10;
+  string ended_at = 11;
+  bool dry_run = 12;
+  // retracted is how many facts earlier runs wrote that this one did not.
+  int64 retracted = 13;
+}
+
+message ListLivedbRunsRequest {
+  string plan = 1;
+  int32 limit = 2;
+}
+
+message ListLivedbRunsResponse {
+  repeated LivedbRun runs = 1;
 }

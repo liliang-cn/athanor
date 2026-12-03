@@ -39,6 +39,14 @@ var athanorAccess = map[string]struct {
 	athanorv1.Athanor_CurrentOntology_FullMethodName: {ontologyOperation, authz.Read},
 	athanorv1.Athanor_ListOntologies_FullMethodName:  {ontologyOperation, authz.Read},
 	athanorv1.Athanor_PublishOntology_FullMethodName: {ontologyOperation, authz.Write},
+
+	athanorv1.Athanor_ProposeLivedbPlan_FullMethodName: {livedbOperation, authz.Write},
+	athanorv1.Athanor_AmendLivedbPlan_FullMethodName:   {livedbOperation, authz.Write},
+	athanorv1.Athanor_SignLivedbPlan_FullMethodName:    {livedbOperation, authz.Write},
+	athanorv1.Athanor_GetLivedbPlan_FullMethodName:     {livedbOperation, authz.Read},
+	athanorv1.Athanor_ListLivedbPlans_FullMethodName:   {livedbOperation, authz.Read},
+	athanorv1.Athanor_RunLivedbPlan_FullMethodName:     {livedbOperation, authz.Write},
+	athanorv1.Athanor_ListLivedbRuns_FullMethodName:    {livedbOperation, authz.Read},
 }
 
 func (s *Server) authorizeAthanor(ctx context.Context, fullMethod string) (authz.Key, error) {

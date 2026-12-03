@@ -25,14 +25,21 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	Athanor_Load_FullMethodName            = "/athanor.v1.Athanor/Load"
-	Athanor_ListLoads_FullMethodName       = "/athanor.v1.Athanor/ListLoads"
-	Athanor_DropLoad_FullMethodName        = "/athanor.v1.Athanor/DropLoad"
-	Athanor_DraftOntology_FullMethodName   = "/athanor.v1.Athanor/DraftOntology"
-	Athanor_GetOntology_FullMethodName     = "/athanor.v1.Athanor/GetOntology"
-	Athanor_CurrentOntology_FullMethodName = "/athanor.v1.Athanor/CurrentOntology"
-	Athanor_ListOntologies_FullMethodName  = "/athanor.v1.Athanor/ListOntologies"
-	Athanor_PublishOntology_FullMethodName = "/athanor.v1.Athanor/PublishOntology"
+	Athanor_Load_FullMethodName              = "/athanor.v1.Athanor/Load"
+	Athanor_ListLoads_FullMethodName         = "/athanor.v1.Athanor/ListLoads"
+	Athanor_DropLoad_FullMethodName          = "/athanor.v1.Athanor/DropLoad"
+	Athanor_DraftOntology_FullMethodName     = "/athanor.v1.Athanor/DraftOntology"
+	Athanor_GetOntology_FullMethodName       = "/athanor.v1.Athanor/GetOntology"
+	Athanor_CurrentOntology_FullMethodName   = "/athanor.v1.Athanor/CurrentOntology"
+	Athanor_ListOntologies_FullMethodName    = "/athanor.v1.Athanor/ListOntologies"
+	Athanor_PublishOntology_FullMethodName   = "/athanor.v1.Athanor/PublishOntology"
+	Athanor_ProposeLivedbPlan_FullMethodName = "/athanor.v1.Athanor/ProposeLivedbPlan"
+	Athanor_AmendLivedbPlan_FullMethodName   = "/athanor.v1.Athanor/AmendLivedbPlan"
+	Athanor_SignLivedbPlan_FullMethodName    = "/athanor.v1.Athanor/SignLivedbPlan"
+	Athanor_GetLivedbPlan_FullMethodName     = "/athanor.v1.Athanor/GetLivedbPlan"
+	Athanor_ListLivedbPlans_FullMethodName   = "/athanor.v1.Athanor/ListLivedbPlans"
+	Athanor_RunLivedbPlan_FullMethodName     = "/athanor.v1.Athanor/RunLivedbPlan"
+	Athanor_ListLivedbRuns_FullMethodName    = "/athanor.v1.Athanor/ListLivedbRuns"
 )
 
 // AthanorClient is the client API for Athanor service.
@@ -60,6 +67,26 @@ type AthanorClient interface {
 	// PublishOntology makes a version current and retires its lineage's
 	// previous one.
 	PublishOntology(ctx context.Context, in *PublishOntologyRequest, opts ...grpc.CallOption) (*PublishOntologyResponse, error)
+	// A database somebody else runs: the same workflow as /athanor/livedb. A
+	// plan is proposed by reading the database's schema, amended, signed over
+	// the hash the signer read, and only a signed plan runs. The credential is
+	// carried by ProposeLivedbPlan and RunLivedbPlan and never stored or
+	// returned; a host outside ATHANOR_LIVEDB_HOSTS is PERMISSION_DENIED.
+	ProposeLivedbPlan(ctx context.Context, in *ProposeLivedbPlanRequest, opts ...grpc.CallOption) (*LivedbPlan, error)
+	// AmendLivedbPlan changes a draft's treatments; a signed plan is
+	// FAILED_PRECONDITION.
+	AmendLivedbPlan(ctx context.Context, in *AmendLivedbPlanRequest, opts ...grpc.CallOption) (*LivedbPlan, error)
+	// SignLivedbPlan puts a plan in force. A hash that is not the plan's is
+	// FAILED_PRECONDITION.
+	SignLivedbPlan(ctx context.Context, in *SignLivedbPlanRequest, opts ...grpc.CallOption) (*LivedbPlan, error)
+	GetLivedbPlan(ctx context.Context, in *GetLivedbPlanRequest, opts ...grpc.CallOption) (*LivedbPlan, error)
+	ListLivedbPlans(ctx context.Context, in *ListLivedbPlansRequest, opts ...grpc.CallOption) (*ListLivedbPlansResponse, error)
+	// RunLivedbPlan imports what a signed plan permits; unsigned is
+	// FAILED_PRECONDITION. Facts it writes carry _source athanor:livedb:<plan>
+	// and _run the run's id.
+	RunLivedbPlan(ctx context.Context, in *RunLivedbPlanRequest, opts ...grpc.CallOption) (*LivedbRun, error)
+	// ListLivedbRuns is a plan's runs, newest first.
+	ListLivedbRuns(ctx context.Context, in *ListLivedbRunsRequest, opts ...grpc.CallOption) (*ListLivedbRunsResponse, error)
 }
 
 type athanorClient struct {
@@ -150,6 +177,76 @@ func (c *athanorClient) PublishOntology(ctx context.Context, in *PublishOntology
 	return out, nil
 }
 
+func (c *athanorClient) ProposeLivedbPlan(ctx context.Context, in *ProposeLivedbPlanRequest, opts ...grpc.CallOption) (*LivedbPlan, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(LivedbPlan)
+	err := c.cc.Invoke(ctx, Athanor_ProposeLivedbPlan_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *athanorClient) AmendLivedbPlan(ctx context.Context, in *AmendLivedbPlanRequest, opts ...grpc.CallOption) (*LivedbPlan, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(LivedbPlan)
+	err := c.cc.Invoke(ctx, Athanor_AmendLivedbPlan_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *athanorClient) SignLivedbPlan(ctx context.Context, in *SignLivedbPlanRequest, opts ...grpc.CallOption) (*LivedbPlan, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(LivedbPlan)
+	err := c.cc.Invoke(ctx, Athanor_SignLivedbPlan_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *athanorClient) GetLivedbPlan(ctx context.Context, in *GetLivedbPlanRequest, opts ...grpc.CallOption) (*LivedbPlan, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(LivedbPlan)
+	err := c.cc.Invoke(ctx, Athanor_GetLivedbPlan_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *athanorClient) ListLivedbPlans(ctx context.Context, in *ListLivedbPlansRequest, opts ...grpc.CallOption) (*ListLivedbPlansResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListLivedbPlansResponse)
+	err := c.cc.Invoke(ctx, Athanor_ListLivedbPlans_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *athanorClient) RunLivedbPlan(ctx context.Context, in *RunLivedbPlanRequest, opts ...grpc.CallOption) (*LivedbRun, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(LivedbRun)
+	err := c.cc.Invoke(ctx, Athanor_RunLivedbPlan_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *athanorClient) ListLivedbRuns(ctx context.Context, in *ListLivedbRunsRequest, opts ...grpc.CallOption) (*ListLivedbRunsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListLivedbRunsResponse)
+	err := c.cc.Invoke(ctx, Athanor_ListLivedbRuns_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // AthanorServer is the server API for Athanor service.
 // All implementations must embed UnimplementedAthanorServer
 // for forward compatibility.
@@ -175,6 +272,26 @@ type AthanorServer interface {
 	// PublishOntology makes a version current and retires its lineage's
 	// previous one.
 	PublishOntology(context.Context, *PublishOntologyRequest) (*PublishOntologyResponse, error)
+	// A database somebody else runs: the same workflow as /athanor/livedb. A
+	// plan is proposed by reading the database's schema, amended, signed over
+	// the hash the signer read, and only a signed plan runs. The credential is
+	// carried by ProposeLivedbPlan and RunLivedbPlan and never stored or
+	// returned; a host outside ATHANOR_LIVEDB_HOSTS is PERMISSION_DENIED.
+	ProposeLivedbPlan(context.Context, *ProposeLivedbPlanRequest) (*LivedbPlan, error)
+	// AmendLivedbPlan changes a draft's treatments; a signed plan is
+	// FAILED_PRECONDITION.
+	AmendLivedbPlan(context.Context, *AmendLivedbPlanRequest) (*LivedbPlan, error)
+	// SignLivedbPlan puts a plan in force. A hash that is not the plan's is
+	// FAILED_PRECONDITION.
+	SignLivedbPlan(context.Context, *SignLivedbPlanRequest) (*LivedbPlan, error)
+	GetLivedbPlan(context.Context, *GetLivedbPlanRequest) (*LivedbPlan, error)
+	ListLivedbPlans(context.Context, *ListLivedbPlansRequest) (*ListLivedbPlansResponse, error)
+	// RunLivedbPlan imports what a signed plan permits; unsigned is
+	// FAILED_PRECONDITION. Facts it writes carry _source athanor:livedb:<plan>
+	// and _run the run's id.
+	RunLivedbPlan(context.Context, *RunLivedbPlanRequest) (*LivedbRun, error)
+	// ListLivedbRuns is a plan's runs, newest first.
+	ListLivedbRuns(context.Context, *ListLivedbRunsRequest) (*ListLivedbRunsResponse, error)
 	mustEmbedUnimplementedAthanorServer()
 }
 
@@ -208,6 +325,27 @@ func (UnimplementedAthanorServer) ListOntologies(context.Context, *ListOntologie
 }
 func (UnimplementedAthanorServer) PublishOntology(context.Context, *PublishOntologyRequest) (*PublishOntologyResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method PublishOntology not implemented")
+}
+func (UnimplementedAthanorServer) ProposeLivedbPlan(context.Context, *ProposeLivedbPlanRequest) (*LivedbPlan, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method ProposeLivedbPlan not implemented")
+}
+func (UnimplementedAthanorServer) AmendLivedbPlan(context.Context, *AmendLivedbPlanRequest) (*LivedbPlan, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method AmendLivedbPlan not implemented")
+}
+func (UnimplementedAthanorServer) SignLivedbPlan(context.Context, *SignLivedbPlanRequest) (*LivedbPlan, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method SignLivedbPlan not implemented")
+}
+func (UnimplementedAthanorServer) GetLivedbPlan(context.Context, *GetLivedbPlanRequest) (*LivedbPlan, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method GetLivedbPlan not implemented")
+}
+func (UnimplementedAthanorServer) ListLivedbPlans(context.Context, *ListLivedbPlansRequest) (*ListLivedbPlansResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method ListLivedbPlans not implemented")
+}
+func (UnimplementedAthanorServer) RunLivedbPlan(context.Context, *RunLivedbPlanRequest) (*LivedbRun, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method RunLivedbPlan not implemented")
+}
+func (UnimplementedAthanorServer) ListLivedbRuns(context.Context, *ListLivedbRunsRequest) (*ListLivedbRunsResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method ListLivedbRuns not implemented")
 }
 func (UnimplementedAthanorServer) mustEmbedUnimplementedAthanorServer() {}
 func (UnimplementedAthanorServer) testEmbeddedByValue()                 {}
@@ -374,6 +512,132 @@ func _Athanor_PublishOntology_Handler(srv interface{}, ctx context.Context, dec 
 	return interceptor(ctx, in, info, handler)
 }
 
+func _Athanor_ProposeLivedbPlan_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ProposeLivedbPlanRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AthanorServer).ProposeLivedbPlan(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Athanor_ProposeLivedbPlan_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AthanorServer).ProposeLivedbPlan(ctx, req.(*ProposeLivedbPlanRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Athanor_AmendLivedbPlan_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(AmendLivedbPlanRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AthanorServer).AmendLivedbPlan(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Athanor_AmendLivedbPlan_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AthanorServer).AmendLivedbPlan(ctx, req.(*AmendLivedbPlanRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Athanor_SignLivedbPlan_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SignLivedbPlanRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AthanorServer).SignLivedbPlan(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Athanor_SignLivedbPlan_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AthanorServer).SignLivedbPlan(ctx, req.(*SignLivedbPlanRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Athanor_GetLivedbPlan_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetLivedbPlanRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AthanorServer).GetLivedbPlan(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Athanor_GetLivedbPlan_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AthanorServer).GetLivedbPlan(ctx, req.(*GetLivedbPlanRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Athanor_ListLivedbPlans_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListLivedbPlansRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AthanorServer).ListLivedbPlans(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Athanor_ListLivedbPlans_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AthanorServer).ListLivedbPlans(ctx, req.(*ListLivedbPlansRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Athanor_RunLivedbPlan_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RunLivedbPlanRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AthanorServer).RunLivedbPlan(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Athanor_RunLivedbPlan_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AthanorServer).RunLivedbPlan(ctx, req.(*RunLivedbPlanRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Athanor_ListLivedbRuns_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListLivedbRunsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AthanorServer).ListLivedbRuns(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Athanor_ListLivedbRuns_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AthanorServer).ListLivedbRuns(ctx, req.(*ListLivedbRunsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // Athanor_ServiceDesc is the grpc.ServiceDesc for Athanor service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -412,6 +676,34 @@ var Athanor_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "PublishOntology",
 			Handler:    _Athanor_PublishOntology_Handler,
+		},
+		{
+			MethodName: "ProposeLivedbPlan",
+			Handler:    _Athanor_ProposeLivedbPlan_Handler,
+		},
+		{
+			MethodName: "AmendLivedbPlan",
+			Handler:    _Athanor_AmendLivedbPlan_Handler,
+		},
+		{
+			MethodName: "SignLivedbPlan",
+			Handler:    _Athanor_SignLivedbPlan_Handler,
+		},
+		{
+			MethodName: "GetLivedbPlan",
+			Handler:    _Athanor_GetLivedbPlan_Handler,
+		},
+		{
+			MethodName: "ListLivedbPlans",
+			Handler:    _Athanor_ListLivedbPlans_Handler,
+		},
+		{
+			MethodName: "RunLivedbPlan",
+			Handler:    _Athanor_RunLivedbPlan_Handler,
+		},
+		{
+			MethodName: "ListLivedbRuns",
+			Handler:    _Athanor_ListLivedbRuns_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

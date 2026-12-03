@@ -1219,6 +1219,759 @@ func (x *PublishOntologyResponse) GetBy() string {
 	return ""
 }
 
+// LivedbPlan is a plan with the fields a client branches on, and the whole
+// plan (redacted: never a credential) as the JSON the REST door answers.
+type LivedbPlan struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	Id        string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	SourceKey string                 `protobuf:"bytes,2,opt,name=source_key,json=sourceKey,proto3" json:"source_key,omitempty"`
+	// state: draft | signed | superseded
+	State string `protobuf:"bytes,3,opt,name=state,proto3" json:"state,omitempty"`
+	// hash is what a signature must name.
+	Hash          string `protobuf:"bytes,4,opt,name=hash,proto3" json:"hash,omitempty"`
+	PlanJson      []byte `protobuf:"bytes,5,opt,name=plan_json,json=planJson,proto3" json:"plan_json,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *LivedbPlan) Reset() {
+	*x = LivedbPlan{}
+	mi := &file_athanor_v1_athanor_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *LivedbPlan) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*LivedbPlan) ProtoMessage() {}
+
+func (x *LivedbPlan) ProtoReflect() protoreflect.Message {
+	mi := &file_athanor_v1_athanor_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use LivedbPlan.ProtoReflect.Descriptor instead.
+func (*LivedbPlan) Descriptor() ([]byte, []int) {
+	return file_athanor_v1_athanor_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *LivedbPlan) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *LivedbPlan) GetSourceKey() string {
+	if x != nil {
+		return x.SourceKey
+	}
+	return ""
+}
+
+func (x *LivedbPlan) GetState() string {
+	if x != nil {
+		return x.State
+	}
+	return ""
+}
+
+func (x *LivedbPlan) GetHash() string {
+	if x != nil {
+		return x.Hash
+	}
+	return ""
+}
+
+func (x *LivedbPlan) GetPlanJson() []byte {
+	if x != nil {
+		return x.PlanJson
+	}
+	return nil
+}
+
+type ProposeLivedbPlanRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// driver: postgres | mysql
+	Driver string `protobuf:"bytes,1,opt,name=driver,proto3" json:"driver,omitempty"`
+	Dsn    string `protobuf:"bytes,2,opt,name=dsn,proto3" json:"dsn,omitempty"`
+	Schema string `protobuf:"bytes,3,opt,name=schema,proto3" json:"schema,omitempty"`
+	// tables narrows the plan; empty reads every table in the schema.
+	Tables []string `protobuf:"bytes,4,rep,name=tables,proto3" json:"tables,omitempty"`
+	// options_json is livedb.ProposeOptions as JSON; empty takes the defaults.
+	OptionsJson   []byte `protobuf:"bytes,5,opt,name=options_json,json=optionsJson,proto3" json:"options_json,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ProposeLivedbPlanRequest) Reset() {
+	*x = ProposeLivedbPlanRequest{}
+	mi := &file_athanor_v1_athanor_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ProposeLivedbPlanRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ProposeLivedbPlanRequest) ProtoMessage() {}
+
+func (x *ProposeLivedbPlanRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_athanor_v1_athanor_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ProposeLivedbPlanRequest.ProtoReflect.Descriptor instead.
+func (*ProposeLivedbPlanRequest) Descriptor() ([]byte, []int) {
+	return file_athanor_v1_athanor_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *ProposeLivedbPlanRequest) GetDriver() string {
+	if x != nil {
+		return x.Driver
+	}
+	return ""
+}
+
+func (x *ProposeLivedbPlanRequest) GetDsn() string {
+	if x != nil {
+		return x.Dsn
+	}
+	return ""
+}
+
+func (x *ProposeLivedbPlanRequest) GetSchema() string {
+	if x != nil {
+		return x.Schema
+	}
+	return ""
+}
+
+func (x *ProposeLivedbPlanRequest) GetTables() []string {
+	if x != nil {
+		return x.Tables
+	}
+	return nil
+}
+
+func (x *ProposeLivedbPlanRequest) GetOptionsJson() []byte {
+	if x != nil {
+		return x.OptionsJson
+	}
+	return nil
+}
+
+type AmendLivedbPlanRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// changes_json is a JSON array of livedb.Change.
+	ChangesJson []byte `protobuf:"bytes,2,opt,name=changes_json,json=changesJson,proto3" json:"changes_json,omitempty"`
+	// by is the person overriding the classifier; empty takes the key's id.
+	By            string `protobuf:"bytes,3,opt,name=by,proto3" json:"by,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AmendLivedbPlanRequest) Reset() {
+	*x = AmendLivedbPlanRequest{}
+	mi := &file_athanor_v1_athanor_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AmendLivedbPlanRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AmendLivedbPlanRequest) ProtoMessage() {}
+
+func (x *AmendLivedbPlanRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_athanor_v1_athanor_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AmendLivedbPlanRequest.ProtoReflect.Descriptor instead.
+func (*AmendLivedbPlanRequest) Descriptor() ([]byte, []int) {
+	return file_athanor_v1_athanor_proto_rawDescGZIP(), []int{20}
+}
+
+func (x *AmendLivedbPlanRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *AmendLivedbPlanRequest) GetChangesJson() []byte {
+	if x != nil {
+		return x.ChangesJson
+	}
+	return nil
+}
+
+func (x *AmendLivedbPlanRequest) GetBy() string {
+	if x != nil {
+		return x.By
+	}
+	return ""
+}
+
+type SignLivedbPlanRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Hash          string                 `protobuf:"bytes,2,opt,name=hash,proto3" json:"hash,omitempty"`
+	By            string                 `protobuf:"bytes,3,opt,name=by,proto3" json:"by,omitempty"`
+	Note          string                 `protobuf:"bytes,4,opt,name=note,proto3" json:"note,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SignLivedbPlanRequest) Reset() {
+	*x = SignLivedbPlanRequest{}
+	mi := &file_athanor_v1_athanor_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SignLivedbPlanRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SignLivedbPlanRequest) ProtoMessage() {}
+
+func (x *SignLivedbPlanRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_athanor_v1_athanor_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SignLivedbPlanRequest.ProtoReflect.Descriptor instead.
+func (*SignLivedbPlanRequest) Descriptor() ([]byte, []int) {
+	return file_athanor_v1_athanor_proto_rawDescGZIP(), []int{21}
+}
+
+func (x *SignLivedbPlanRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *SignLivedbPlanRequest) GetHash() string {
+	if x != nil {
+		return x.Hash
+	}
+	return ""
+}
+
+func (x *SignLivedbPlanRequest) GetBy() string {
+	if x != nil {
+		return x.By
+	}
+	return ""
+}
+
+func (x *SignLivedbPlanRequest) GetNote() string {
+	if x != nil {
+		return x.Note
+	}
+	return ""
+}
+
+type GetLivedbPlanRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetLivedbPlanRequest) Reset() {
+	*x = GetLivedbPlanRequest{}
+	mi := &file_athanor_v1_athanor_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetLivedbPlanRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetLivedbPlanRequest) ProtoMessage() {}
+
+func (x *GetLivedbPlanRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_athanor_v1_athanor_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetLivedbPlanRequest.ProtoReflect.Descriptor instead.
+func (*GetLivedbPlanRequest) Descriptor() ([]byte, []int) {
+	return file_athanor_v1_athanor_proto_rawDescGZIP(), []int{22}
+}
+
+func (x *GetLivedbPlanRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+type ListLivedbPlansRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	SourceKey     string                 `protobuf:"bytes,1,opt,name=source_key,json=sourceKey,proto3" json:"source_key,omitempty"`
+	State         string                 `protobuf:"bytes,2,opt,name=state,proto3" json:"state,omitempty"`
+	Limit         int32                  `protobuf:"varint,3,opt,name=limit,proto3" json:"limit,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListLivedbPlansRequest) Reset() {
+	*x = ListLivedbPlansRequest{}
+	mi := &file_athanor_v1_athanor_proto_msgTypes[23]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListLivedbPlansRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListLivedbPlansRequest) ProtoMessage() {}
+
+func (x *ListLivedbPlansRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_athanor_v1_athanor_proto_msgTypes[23]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListLivedbPlansRequest.ProtoReflect.Descriptor instead.
+func (*ListLivedbPlansRequest) Descriptor() ([]byte, []int) {
+	return file_athanor_v1_athanor_proto_rawDescGZIP(), []int{23}
+}
+
+func (x *ListLivedbPlansRequest) GetSourceKey() string {
+	if x != nil {
+		return x.SourceKey
+	}
+	return ""
+}
+
+func (x *ListLivedbPlansRequest) GetState() string {
+	if x != nil {
+		return x.State
+	}
+	return ""
+}
+
+func (x *ListLivedbPlansRequest) GetLimit() int32 {
+	if x != nil {
+		return x.Limit
+	}
+	return 0
+}
+
+type ListLivedbPlansResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Plans         []*LivedbPlan          `protobuf:"bytes,1,rep,name=plans,proto3" json:"plans,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListLivedbPlansResponse) Reset() {
+	*x = ListLivedbPlansResponse{}
+	mi := &file_athanor_v1_athanor_proto_msgTypes[24]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListLivedbPlansResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListLivedbPlansResponse) ProtoMessage() {}
+
+func (x *ListLivedbPlansResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_athanor_v1_athanor_proto_msgTypes[24]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListLivedbPlansResponse.ProtoReflect.Descriptor instead.
+func (*ListLivedbPlansResponse) Descriptor() ([]byte, []int) {
+	return file_athanor_v1_athanor_proto_rawDescGZIP(), []int{24}
+}
+
+func (x *ListLivedbPlansResponse) GetPlans() []*LivedbPlan {
+	if x != nil {
+		return x.Plans
+	}
+	return nil
+}
+
+type RunLivedbPlanRequest struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Plan   string                 `protobuf:"bytes,1,opt,name=plan,proto3" json:"plan,omitempty"`
+	Dsn    string                 `protobuf:"bytes,2,opt,name=dsn,proto3" json:"dsn,omitempty"`
+	DryRun bool                   `protobuf:"varint,3,opt,name=dry_run,json=dryRun,proto3" json:"dry_run,omitempty"`
+	// retrieval also makes every row retrievable text, one embedding each.
+	Retrieval bool `protobuf:"varint,4,opt,name=retrieval,proto3" json:"retrieval,omitempty"`
+	// namespace is the RAG namespace; empty takes the plan id.
+	Namespace     string `protobuf:"bytes,5,opt,name=namespace,proto3" json:"namespace,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RunLivedbPlanRequest) Reset() {
+	*x = RunLivedbPlanRequest{}
+	mi := &file_athanor_v1_athanor_proto_msgTypes[25]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RunLivedbPlanRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RunLivedbPlanRequest) ProtoMessage() {}
+
+func (x *RunLivedbPlanRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_athanor_v1_athanor_proto_msgTypes[25]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RunLivedbPlanRequest.ProtoReflect.Descriptor instead.
+func (*RunLivedbPlanRequest) Descriptor() ([]byte, []int) {
+	return file_athanor_v1_athanor_proto_rawDescGZIP(), []int{25}
+}
+
+func (x *RunLivedbPlanRequest) GetPlan() string {
+	if x != nil {
+		return x.Plan
+	}
+	return ""
+}
+
+func (x *RunLivedbPlanRequest) GetDsn() string {
+	if x != nil {
+		return x.Dsn
+	}
+	return ""
+}
+
+func (x *RunLivedbPlanRequest) GetDryRun() bool {
+	if x != nil {
+		return x.DryRun
+	}
+	return false
+}
+
+func (x *RunLivedbPlanRequest) GetRetrieval() bool {
+	if x != nil {
+		return x.Retrieval
+	}
+	return false
+}
+
+func (x *RunLivedbPlanRequest) GetNamespace() string {
+	if x != nil {
+		return x.Namespace
+	}
+	return ""
+}
+
+type LivedbRun struct {
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Id       string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Plan     string                 `protobuf:"bytes,2,opt,name=plan,proto3" json:"plan,omitempty"`
+	RowsRead int64                  `protobuf:"varint,3,opt,name=rows_read,json=rowsRead,proto3" json:"rows_read,omitempty"`
+	Triples  int64                  `protobuf:"varint,4,opt,name=triples,proto3" json:"triples,omitempty"`
+	Chunks   int64                  `protobuf:"varint,5,opt,name=chunks,proto3" json:"chunks,omitempty"`
+	Skipped  int64                  `protobuf:"varint,6,opt,name=skipped,proto3" json:"skipped,omitempty"`
+	Drift    []string               `protobuf:"bytes,7,rep,name=drift,proto3" json:"drift,omitempty"`
+	Gone     []string               `protobuf:"bytes,8,rep,name=gone,proto3" json:"gone,omitempty"`
+	Errors   []string               `protobuf:"bytes,9,rep,name=errors,proto3" json:"errors,omitempty"`
+	// RFC 3339
+	StartedAt string `protobuf:"bytes,10,opt,name=started_at,json=startedAt,proto3" json:"started_at,omitempty"`
+	EndedAt   string `protobuf:"bytes,11,opt,name=ended_at,json=endedAt,proto3" json:"ended_at,omitempty"`
+	DryRun    bool   `protobuf:"varint,12,opt,name=dry_run,json=dryRun,proto3" json:"dry_run,omitempty"`
+	// retracted is how many facts earlier runs wrote that this one did not.
+	Retracted     int64 `protobuf:"varint,13,opt,name=retracted,proto3" json:"retracted,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *LivedbRun) Reset() {
+	*x = LivedbRun{}
+	mi := &file_athanor_v1_athanor_proto_msgTypes[26]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *LivedbRun) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*LivedbRun) ProtoMessage() {}
+
+func (x *LivedbRun) ProtoReflect() protoreflect.Message {
+	mi := &file_athanor_v1_athanor_proto_msgTypes[26]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use LivedbRun.ProtoReflect.Descriptor instead.
+func (*LivedbRun) Descriptor() ([]byte, []int) {
+	return file_athanor_v1_athanor_proto_rawDescGZIP(), []int{26}
+}
+
+func (x *LivedbRun) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *LivedbRun) GetPlan() string {
+	if x != nil {
+		return x.Plan
+	}
+	return ""
+}
+
+func (x *LivedbRun) GetRowsRead() int64 {
+	if x != nil {
+		return x.RowsRead
+	}
+	return 0
+}
+
+func (x *LivedbRun) GetTriples() int64 {
+	if x != nil {
+		return x.Triples
+	}
+	return 0
+}
+
+func (x *LivedbRun) GetChunks() int64 {
+	if x != nil {
+		return x.Chunks
+	}
+	return 0
+}
+
+func (x *LivedbRun) GetSkipped() int64 {
+	if x != nil {
+		return x.Skipped
+	}
+	return 0
+}
+
+func (x *LivedbRun) GetDrift() []string {
+	if x != nil {
+		return x.Drift
+	}
+	return nil
+}
+
+func (x *LivedbRun) GetGone() []string {
+	if x != nil {
+		return x.Gone
+	}
+	return nil
+}
+
+func (x *LivedbRun) GetErrors() []string {
+	if x != nil {
+		return x.Errors
+	}
+	return nil
+}
+
+func (x *LivedbRun) GetStartedAt() string {
+	if x != nil {
+		return x.StartedAt
+	}
+	return ""
+}
+
+func (x *LivedbRun) GetEndedAt() string {
+	if x != nil {
+		return x.EndedAt
+	}
+	return ""
+}
+
+func (x *LivedbRun) GetDryRun() bool {
+	if x != nil {
+		return x.DryRun
+	}
+	return false
+}
+
+func (x *LivedbRun) GetRetracted() int64 {
+	if x != nil {
+		return x.Retracted
+	}
+	return 0
+}
+
+type ListLivedbRunsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Plan          string                 `protobuf:"bytes,1,opt,name=plan,proto3" json:"plan,omitempty"`
+	Limit         int32                  `protobuf:"varint,2,opt,name=limit,proto3" json:"limit,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListLivedbRunsRequest) Reset() {
+	*x = ListLivedbRunsRequest{}
+	mi := &file_athanor_v1_athanor_proto_msgTypes[27]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListLivedbRunsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListLivedbRunsRequest) ProtoMessage() {}
+
+func (x *ListLivedbRunsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_athanor_v1_athanor_proto_msgTypes[27]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListLivedbRunsRequest.ProtoReflect.Descriptor instead.
+func (*ListLivedbRunsRequest) Descriptor() ([]byte, []int) {
+	return file_athanor_v1_athanor_proto_rawDescGZIP(), []int{27}
+}
+
+func (x *ListLivedbRunsRequest) GetPlan() string {
+	if x != nil {
+		return x.Plan
+	}
+	return ""
+}
+
+func (x *ListLivedbRunsRequest) GetLimit() int32 {
+	if x != nil {
+		return x.Limit
+	}
+	return 0
+}
+
+type ListLivedbRunsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Runs          []*LivedbRun           `protobuf:"bytes,1,rep,name=runs,proto3" json:"runs,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListLivedbRunsResponse) Reset() {
+	*x = ListLivedbRunsResponse{}
+	mi := &file_athanor_v1_athanor_proto_msgTypes[28]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListLivedbRunsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListLivedbRunsResponse) ProtoMessage() {}
+
+func (x *ListLivedbRunsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_athanor_v1_athanor_proto_msgTypes[28]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListLivedbRunsResponse.ProtoReflect.Descriptor instead.
+func (*ListLivedbRunsResponse) Descriptor() ([]byte, []int) {
+	return file_athanor_v1_athanor_proto_rawDescGZIP(), []int{28}
+}
+
+func (x *ListLivedbRunsResponse) GetRuns() []*LivedbRun {
+	if x != nil {
+		return x.Runs
+	}
+	return nil
+}
+
 var File_athanor_v1_athanor_proto protoreflect.FileDescriptor
 
 const file_athanor_v1_athanor_proto_rawDesc = "" +
@@ -1322,7 +2075,66 @@ const file_athanor_v1_athanor_proto_rawDesc = "" +
 	"\x17PublishOntologyResponse\x125\n" +
 	"\aversion\x18\x01 \x01(\v2\x1b.athanor.v1.OntologyVersionR\aversion\x12\x18\n" +
 	"\aretired\x18\x02 \x01(\tR\aretired\x12\x0e\n" +
-	"\x02by\x18\x03 \x01(\tR\x02by2\xfa\x04\n" +
+	"\x02by\x18\x03 \x01(\tR\x02by\"\x82\x01\n" +
+	"\n" +
+	"LivedbPlan\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
+	"\n" +
+	"source_key\x18\x02 \x01(\tR\tsourceKey\x12\x14\n" +
+	"\x05state\x18\x03 \x01(\tR\x05state\x12\x12\n" +
+	"\x04hash\x18\x04 \x01(\tR\x04hash\x12\x1b\n" +
+	"\tplan_json\x18\x05 \x01(\fR\bplanJson\"\x97\x01\n" +
+	"\x18ProposeLivedbPlanRequest\x12\x16\n" +
+	"\x06driver\x18\x01 \x01(\tR\x06driver\x12\x10\n" +
+	"\x03dsn\x18\x02 \x01(\tR\x03dsn\x12\x16\n" +
+	"\x06schema\x18\x03 \x01(\tR\x06schema\x12\x16\n" +
+	"\x06tables\x18\x04 \x03(\tR\x06tables\x12!\n" +
+	"\foptions_json\x18\x05 \x01(\fR\voptionsJson\"[\n" +
+	"\x16AmendLivedbPlanRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12!\n" +
+	"\fchanges_json\x18\x02 \x01(\fR\vchangesJson\x12\x0e\n" +
+	"\x02by\x18\x03 \x01(\tR\x02by\"_\n" +
+	"\x15SignLivedbPlanRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
+	"\x04hash\x18\x02 \x01(\tR\x04hash\x12\x0e\n" +
+	"\x02by\x18\x03 \x01(\tR\x02by\x12\x12\n" +
+	"\x04note\x18\x04 \x01(\tR\x04note\"&\n" +
+	"\x14GetLivedbPlanRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\"c\n" +
+	"\x16ListLivedbPlansRequest\x12\x1d\n" +
+	"\n" +
+	"source_key\x18\x01 \x01(\tR\tsourceKey\x12\x14\n" +
+	"\x05state\x18\x02 \x01(\tR\x05state\x12\x14\n" +
+	"\x05limit\x18\x03 \x01(\x05R\x05limit\"G\n" +
+	"\x17ListLivedbPlansResponse\x12,\n" +
+	"\x05plans\x18\x01 \x03(\v2\x16.athanor.v1.LivedbPlanR\x05plans\"\x91\x01\n" +
+	"\x14RunLivedbPlanRequest\x12\x12\n" +
+	"\x04plan\x18\x01 \x01(\tR\x04plan\x12\x10\n" +
+	"\x03dsn\x18\x02 \x01(\tR\x03dsn\x12\x17\n" +
+	"\adry_run\x18\x03 \x01(\bR\x06dryRun\x12\x1c\n" +
+	"\tretrieval\x18\x04 \x01(\bR\tretrieval\x12\x1c\n" +
+	"\tnamespace\x18\x05 \x01(\tR\tnamespace\"\xcb\x02\n" +
+	"\tLivedbRun\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
+	"\x04plan\x18\x02 \x01(\tR\x04plan\x12\x1b\n" +
+	"\trows_read\x18\x03 \x01(\x03R\browsRead\x12\x18\n" +
+	"\atriples\x18\x04 \x01(\x03R\atriples\x12\x16\n" +
+	"\x06chunks\x18\x05 \x01(\x03R\x06chunks\x12\x18\n" +
+	"\askipped\x18\x06 \x01(\x03R\askipped\x12\x14\n" +
+	"\x05drift\x18\a \x03(\tR\x05drift\x12\x12\n" +
+	"\x04gone\x18\b \x03(\tR\x04gone\x12\x16\n" +
+	"\x06errors\x18\t \x03(\tR\x06errors\x12\x1d\n" +
+	"\n" +
+	"started_at\x18\n" +
+	" \x01(\tR\tstartedAt\x12\x19\n" +
+	"\bended_at\x18\v \x01(\tR\aendedAt\x12\x17\n" +
+	"\adry_run\x18\f \x01(\bR\x06dryRun\x12\x1c\n" +
+	"\tretracted\x18\r \x01(\x03R\tretracted\"A\n" +
+	"\x15ListLivedbRunsRequest\x12\x12\n" +
+	"\x04plan\x18\x01 \x01(\tR\x04plan\x12\x14\n" +
+	"\x05limit\x18\x02 \x01(\x05R\x05limit\"C\n" +
+	"\x16ListLivedbRunsResponse\x12)\n" +
+	"\x04runs\x18\x01 \x03(\v2\x15.athanor.v1.LivedbRunR\x04runs2\xb3\t\n" +
 	"\aAthanor\x129\n" +
 	"\x04Load\x12\x17.athanor.v1.LoadRequest\x1a\x18.athanor.v1.LoadResponse\x12H\n" +
 	"\tListLoads\x12\x1c.athanor.v1.ListLoadsRequest\x1a\x1d.athanor.v1.ListLoadsResponse\x12E\n" +
@@ -1331,7 +2143,14 @@ const file_athanor_v1_athanor_proto_rawDesc = "" +
 	"\vGetOntology\x12\x1e.athanor.v1.GetOntologyRequest\x1a\x1b.athanor.v1.OntologyVersion\x12R\n" +
 	"\x0fCurrentOntology\x12\".athanor.v1.CurrentOntologyRequest\x1a\x1b.athanor.v1.OntologyVersion\x12W\n" +
 	"\x0eListOntologies\x12!.athanor.v1.ListOntologiesRequest\x1a\".athanor.v1.ListOntologiesResponse\x12Z\n" +
-	"\x0fPublishOntology\x12\".athanor.v1.PublishOntologyRequest\x1a#.athanor.v1.PublishOntologyResponseB:Z8github.com/liliang-cn/athanor/proto/athanor/v1;athanorv1b\x06proto3"
+	"\x0fPublishOntology\x12\".athanor.v1.PublishOntologyRequest\x1a#.athanor.v1.PublishOntologyResponse\x12Q\n" +
+	"\x11ProposeLivedbPlan\x12$.athanor.v1.ProposeLivedbPlanRequest\x1a\x16.athanor.v1.LivedbPlan\x12M\n" +
+	"\x0fAmendLivedbPlan\x12\".athanor.v1.AmendLivedbPlanRequest\x1a\x16.athanor.v1.LivedbPlan\x12K\n" +
+	"\x0eSignLivedbPlan\x12!.athanor.v1.SignLivedbPlanRequest\x1a\x16.athanor.v1.LivedbPlan\x12I\n" +
+	"\rGetLivedbPlan\x12 .athanor.v1.GetLivedbPlanRequest\x1a\x16.athanor.v1.LivedbPlan\x12Z\n" +
+	"\x0fListLivedbPlans\x12\".athanor.v1.ListLivedbPlansRequest\x1a#.athanor.v1.ListLivedbPlansResponse\x12H\n" +
+	"\rRunLivedbPlan\x12 .athanor.v1.RunLivedbPlanRequest\x1a\x15.athanor.v1.LivedbRun\x12W\n" +
+	"\x0eListLivedbRuns\x12!.athanor.v1.ListLivedbRunsRequest\x1a\".athanor.v1.ListLivedbRunsResponseB:Z8github.com/liliang-cn/athanor/proto/athanor/v1;athanorv1b\x06proto3"
 
 var (
 	file_athanor_v1_athanor_proto_rawDescOnce sync.Once
@@ -1345,26 +2164,37 @@ func file_athanor_v1_athanor_proto_rawDescGZIP() []byte {
 	return file_athanor_v1_athanor_proto_rawDescData
 }
 
-var file_athanor_v1_athanor_proto_msgTypes = make([]protoimpl.MessageInfo, 18)
+var file_athanor_v1_athanor_proto_msgTypes = make([]protoimpl.MessageInfo, 29)
 var file_athanor_v1_athanor_proto_goTypes = []any{
-	(*LoadRequest)(nil),             // 0: athanor.v1.LoadRequest
-	(*Loss)(nil),                    // 1: athanor.v1.Loss
-	(*LoadReport)(nil),              // 2: athanor.v1.LoadReport
-	(*LoadResponse)(nil),            // 3: athanor.v1.LoadResponse
-	(*ListLoadsRequest)(nil),        // 4: athanor.v1.ListLoadsRequest
-	(*LoadCounts)(nil),              // 5: athanor.v1.LoadCounts
-	(*LoadEntry)(nil),               // 6: athanor.v1.LoadEntry
-	(*ListLoadsResponse)(nil),       // 7: athanor.v1.ListLoadsResponse
-	(*DropLoadRequest)(nil),         // 8: athanor.v1.DropLoadRequest
-	(*DropLoadResponse)(nil),        // 9: athanor.v1.DropLoadResponse
-	(*OntologyVersion)(nil),         // 10: athanor.v1.OntologyVersion
-	(*DraftOntologyRequest)(nil),    // 11: athanor.v1.DraftOntologyRequest
-	(*GetOntologyRequest)(nil),      // 12: athanor.v1.GetOntologyRequest
-	(*CurrentOntologyRequest)(nil),  // 13: athanor.v1.CurrentOntologyRequest
-	(*ListOntologiesRequest)(nil),   // 14: athanor.v1.ListOntologiesRequest
-	(*ListOntologiesResponse)(nil),  // 15: athanor.v1.ListOntologiesResponse
-	(*PublishOntologyRequest)(nil),  // 16: athanor.v1.PublishOntologyRequest
-	(*PublishOntologyResponse)(nil), // 17: athanor.v1.PublishOntologyResponse
+	(*LoadRequest)(nil),              // 0: athanor.v1.LoadRequest
+	(*Loss)(nil),                     // 1: athanor.v1.Loss
+	(*LoadReport)(nil),               // 2: athanor.v1.LoadReport
+	(*LoadResponse)(nil),             // 3: athanor.v1.LoadResponse
+	(*ListLoadsRequest)(nil),         // 4: athanor.v1.ListLoadsRequest
+	(*LoadCounts)(nil),               // 5: athanor.v1.LoadCounts
+	(*LoadEntry)(nil),                // 6: athanor.v1.LoadEntry
+	(*ListLoadsResponse)(nil),        // 7: athanor.v1.ListLoadsResponse
+	(*DropLoadRequest)(nil),          // 8: athanor.v1.DropLoadRequest
+	(*DropLoadResponse)(nil),         // 9: athanor.v1.DropLoadResponse
+	(*OntologyVersion)(nil),          // 10: athanor.v1.OntologyVersion
+	(*DraftOntologyRequest)(nil),     // 11: athanor.v1.DraftOntologyRequest
+	(*GetOntologyRequest)(nil),       // 12: athanor.v1.GetOntologyRequest
+	(*CurrentOntologyRequest)(nil),   // 13: athanor.v1.CurrentOntologyRequest
+	(*ListOntologiesRequest)(nil),    // 14: athanor.v1.ListOntologiesRequest
+	(*ListOntologiesResponse)(nil),   // 15: athanor.v1.ListOntologiesResponse
+	(*PublishOntologyRequest)(nil),   // 16: athanor.v1.PublishOntologyRequest
+	(*PublishOntologyResponse)(nil),  // 17: athanor.v1.PublishOntologyResponse
+	(*LivedbPlan)(nil),               // 18: athanor.v1.LivedbPlan
+	(*ProposeLivedbPlanRequest)(nil), // 19: athanor.v1.ProposeLivedbPlanRequest
+	(*AmendLivedbPlanRequest)(nil),   // 20: athanor.v1.AmendLivedbPlanRequest
+	(*SignLivedbPlanRequest)(nil),    // 21: athanor.v1.SignLivedbPlanRequest
+	(*GetLivedbPlanRequest)(nil),     // 22: athanor.v1.GetLivedbPlanRequest
+	(*ListLivedbPlansRequest)(nil),   // 23: athanor.v1.ListLivedbPlansRequest
+	(*ListLivedbPlansResponse)(nil),  // 24: athanor.v1.ListLivedbPlansResponse
+	(*RunLivedbPlanRequest)(nil),     // 25: athanor.v1.RunLivedbPlanRequest
+	(*LivedbRun)(nil),                // 26: athanor.v1.LivedbRun
+	(*ListLivedbRunsRequest)(nil),    // 27: athanor.v1.ListLivedbRunsRequest
+	(*ListLivedbRunsResponse)(nil),   // 28: athanor.v1.ListLivedbRunsResponse
 }
 var file_athanor_v1_athanor_proto_depIdxs = []int32{
 	1,  // 0: athanor.v1.LoadReport.lost:type_name -> athanor.v1.Loss
@@ -1373,27 +2203,43 @@ var file_athanor_v1_athanor_proto_depIdxs = []int32{
 	6,  // 3: athanor.v1.ListLoadsResponse.loads:type_name -> athanor.v1.LoadEntry
 	10, // 4: athanor.v1.ListOntologiesResponse.versions:type_name -> athanor.v1.OntologyVersion
 	10, // 5: athanor.v1.PublishOntologyResponse.version:type_name -> athanor.v1.OntologyVersion
-	0,  // 6: athanor.v1.Athanor.Load:input_type -> athanor.v1.LoadRequest
-	4,  // 7: athanor.v1.Athanor.ListLoads:input_type -> athanor.v1.ListLoadsRequest
-	8,  // 8: athanor.v1.Athanor.DropLoad:input_type -> athanor.v1.DropLoadRequest
-	11, // 9: athanor.v1.Athanor.DraftOntology:input_type -> athanor.v1.DraftOntologyRequest
-	12, // 10: athanor.v1.Athanor.GetOntology:input_type -> athanor.v1.GetOntologyRequest
-	13, // 11: athanor.v1.Athanor.CurrentOntology:input_type -> athanor.v1.CurrentOntologyRequest
-	14, // 12: athanor.v1.Athanor.ListOntologies:input_type -> athanor.v1.ListOntologiesRequest
-	16, // 13: athanor.v1.Athanor.PublishOntology:input_type -> athanor.v1.PublishOntologyRequest
-	3,  // 14: athanor.v1.Athanor.Load:output_type -> athanor.v1.LoadResponse
-	7,  // 15: athanor.v1.Athanor.ListLoads:output_type -> athanor.v1.ListLoadsResponse
-	9,  // 16: athanor.v1.Athanor.DropLoad:output_type -> athanor.v1.DropLoadResponse
-	10, // 17: athanor.v1.Athanor.DraftOntology:output_type -> athanor.v1.OntologyVersion
-	10, // 18: athanor.v1.Athanor.GetOntology:output_type -> athanor.v1.OntologyVersion
-	10, // 19: athanor.v1.Athanor.CurrentOntology:output_type -> athanor.v1.OntologyVersion
-	15, // 20: athanor.v1.Athanor.ListOntologies:output_type -> athanor.v1.ListOntologiesResponse
-	17, // 21: athanor.v1.Athanor.PublishOntology:output_type -> athanor.v1.PublishOntologyResponse
-	14, // [14:22] is the sub-list for method output_type
-	6,  // [6:14] is the sub-list for method input_type
-	6,  // [6:6] is the sub-list for extension type_name
-	6,  // [6:6] is the sub-list for extension extendee
-	0,  // [0:6] is the sub-list for field type_name
+	18, // 6: athanor.v1.ListLivedbPlansResponse.plans:type_name -> athanor.v1.LivedbPlan
+	26, // 7: athanor.v1.ListLivedbRunsResponse.runs:type_name -> athanor.v1.LivedbRun
+	0,  // 8: athanor.v1.Athanor.Load:input_type -> athanor.v1.LoadRequest
+	4,  // 9: athanor.v1.Athanor.ListLoads:input_type -> athanor.v1.ListLoadsRequest
+	8,  // 10: athanor.v1.Athanor.DropLoad:input_type -> athanor.v1.DropLoadRequest
+	11, // 11: athanor.v1.Athanor.DraftOntology:input_type -> athanor.v1.DraftOntologyRequest
+	12, // 12: athanor.v1.Athanor.GetOntology:input_type -> athanor.v1.GetOntologyRequest
+	13, // 13: athanor.v1.Athanor.CurrentOntology:input_type -> athanor.v1.CurrentOntologyRequest
+	14, // 14: athanor.v1.Athanor.ListOntologies:input_type -> athanor.v1.ListOntologiesRequest
+	16, // 15: athanor.v1.Athanor.PublishOntology:input_type -> athanor.v1.PublishOntologyRequest
+	19, // 16: athanor.v1.Athanor.ProposeLivedbPlan:input_type -> athanor.v1.ProposeLivedbPlanRequest
+	20, // 17: athanor.v1.Athanor.AmendLivedbPlan:input_type -> athanor.v1.AmendLivedbPlanRequest
+	21, // 18: athanor.v1.Athanor.SignLivedbPlan:input_type -> athanor.v1.SignLivedbPlanRequest
+	22, // 19: athanor.v1.Athanor.GetLivedbPlan:input_type -> athanor.v1.GetLivedbPlanRequest
+	23, // 20: athanor.v1.Athanor.ListLivedbPlans:input_type -> athanor.v1.ListLivedbPlansRequest
+	25, // 21: athanor.v1.Athanor.RunLivedbPlan:input_type -> athanor.v1.RunLivedbPlanRequest
+	27, // 22: athanor.v1.Athanor.ListLivedbRuns:input_type -> athanor.v1.ListLivedbRunsRequest
+	3,  // 23: athanor.v1.Athanor.Load:output_type -> athanor.v1.LoadResponse
+	7,  // 24: athanor.v1.Athanor.ListLoads:output_type -> athanor.v1.ListLoadsResponse
+	9,  // 25: athanor.v1.Athanor.DropLoad:output_type -> athanor.v1.DropLoadResponse
+	10, // 26: athanor.v1.Athanor.DraftOntology:output_type -> athanor.v1.OntologyVersion
+	10, // 27: athanor.v1.Athanor.GetOntology:output_type -> athanor.v1.OntologyVersion
+	10, // 28: athanor.v1.Athanor.CurrentOntology:output_type -> athanor.v1.OntologyVersion
+	15, // 29: athanor.v1.Athanor.ListOntologies:output_type -> athanor.v1.ListOntologiesResponse
+	17, // 30: athanor.v1.Athanor.PublishOntology:output_type -> athanor.v1.PublishOntologyResponse
+	18, // 31: athanor.v1.Athanor.ProposeLivedbPlan:output_type -> athanor.v1.LivedbPlan
+	18, // 32: athanor.v1.Athanor.AmendLivedbPlan:output_type -> athanor.v1.LivedbPlan
+	18, // 33: athanor.v1.Athanor.SignLivedbPlan:output_type -> athanor.v1.LivedbPlan
+	18, // 34: athanor.v1.Athanor.GetLivedbPlan:output_type -> athanor.v1.LivedbPlan
+	24, // 35: athanor.v1.Athanor.ListLivedbPlans:output_type -> athanor.v1.ListLivedbPlansResponse
+	26, // 36: athanor.v1.Athanor.RunLivedbPlan:output_type -> athanor.v1.LivedbRun
+	28, // 37: athanor.v1.Athanor.ListLivedbRuns:output_type -> athanor.v1.ListLivedbRunsResponse
+	23, // [23:38] is the sub-list for method output_type
+	8,  // [8:23] is the sub-list for method input_type
+	8,  // [8:8] is the sub-list for extension type_name
+	8,  // [8:8] is the sub-list for extension extendee
+	0,  // [0:8] is the sub-list for field type_name
 }
 
 func init() { file_athanor_v1_athanor_proto_init() }
@@ -1407,7 +2253,7 @@ func file_athanor_v1_athanor_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_athanor_v1_athanor_proto_rawDesc), len(file_athanor_v1_athanor_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   18,
+			NumMessages:   29,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

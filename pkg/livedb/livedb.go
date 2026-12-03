@@ -350,6 +350,12 @@ type RunReport struct {
 	Gone []string `json:"gone,omitempty"`
 	// Errors are per-row failures, collected rather than fatal.
 	Errors []string `json:"errors,omitempty"`
+	// Retracted is how many facts earlier runs of this plan wrote that this
+	// one did not: a value the database changed, or a row it deleted. They
+	// move to the brain's history, so an as-of read still finds them. Only a
+	// full run that read without errors retracts; a run that failed part way
+	// would otherwise take with it every row it never reached.
+	Retracted int `json:"retracted,omitempty"`
 }
 
 // Act is one recorded decision of this package's, shaped for the ledger it
@@ -428,6 +434,13 @@ func WithImporter(im Importer) Option { return func(s *Store) { s.impl.importer 
 // double sees exactly what a real import would have written.
 type Importer interface {
 	Run(ctx context.Context, src importflow.Source, plan importflow.MappingPlan, provenance map[string]string) (*importflow.Report, error)
+}
+
+// Sweeper is an Importer that can take back what earlier runs wrote: every
+// fact whose source is the given one and whose run is not keep. An importer
+// that is not one leaves earlier runs' facts where they are.
+type Sweeper interface {
+	Sweep(ctx context.Context, source, keep string) (int, error)
 }
 
 // ListQuery filters List.

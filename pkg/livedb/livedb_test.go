@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"slices"
 	"sort"
 	"strings"
 	"sync/atomic"
@@ -1460,6 +1461,87 @@ func TestARunCanTakeTheGraphWithoutEmbeddingEveryRow(t *testing.T) {
 					t.Error("no table carries a graph plan")
 				}
 			})
+		}
+	})
+}
+
+// A second run of a plan replaces what the first one wrote. The database
+// changed an order's status and deleted a customer between them; the brain
+// answers with the new status and without the customer, and a run whose rows
+// all came back unchanged takes nothing.
+func TestARerunRetractsWhatTheDatabaseNoLongerSays(t *testing.T) {
+	eachBrain(t, func(t *testing.T, b braintest.Brain) {
+		ctx := context.Background()
+		h := newHarness(t, b, func(s *Store) { s.impl.importer = liveImporter{db: s.impl.brain} })
+		p, err := h.store.Propose(ctx, Source{Driver: "postgres", DSN: h.dsn}, ProposeOptions{By: "operator", DefaultAction: connector.ActionKeep})
+		if err != nil {
+			t.Fatalf("propose: %v", err)
+		}
+		signed := h.sign(t, p)
+		run := func() RunReport {
+			t.Helper()
+			off := false
+			rep, err := h.store.Run(ctx, RunRequest{Plan: signed.ID, DSN: h.dsn, Retrieval: &off}, "liliang")
+			if err != nil {
+				t.Fatalf("run: %v", err)
+			}
+			if len(rep.Errors) > 0 {
+				t.Fatalf("run errors: %v", rep.Errors)
+			}
+			return rep
+		}
+		values := func(predicate string) []string {
+			t.Helper()
+			res, err := h.store.impl.brain.QueryCypher(ctx, cortexdb.CypherQueryRequest{
+				Query:  `MATCH (s)-[r]->(o) WHERE r._source = $source AND r.predicate = $p RETURN o.value`,
+				Params: map[string]any{"source": runSource(signed.ID), "p": predicate},
+			})
+			if err != nil {
+				t.Fatalf("query: %v", err)
+			}
+			var out []string
+			for _, row := range res.Rows {
+				v, _ := row[0].(string)
+				out = append(out, v)
+			}
+			sort.Strings(out)
+			return out
+		}
+		const status, city = "urn:cortexdb:prop:status", "urn:cortexdb:prop:city"
+
+		if first := run(); first.Retracted != 0 {
+			t.Fatalf("a first run retracted %d", first.Retracted)
+		}
+		if got := values(status); !slices.Contains(got, "shipped") {
+			t.Fatalf("statuses after the first run = %v", got)
+		}
+		if got := values(city); len(got) != 1 {
+			t.Fatalf("cities after the first run = %v", got)
+		}
+
+		var rows []importflow.Record
+		for _, r := range rowsV1() {
+			switch r.Table {
+			case "orders":
+				r.Values["status"] = "returned"
+			case "customers":
+				continue
+			}
+			rows = append(rows, r)
+		}
+		h.opener.live.rows = rows
+		second := run()
+		if second.Retracted == 0 {
+			t.Fatalf("a run after the database changed retracted nothing")
+		}
+		if got := values(status); slices.Contains(got, "shipped") || !slices.Contains(got, "returned") {
+			t.Fatalf("statuses after the second run = %v, want returned and not shipped", got)
+		}
+		if got := values(city); len(got) != 0 {
+			t.Fatalf("a deleted customer's city is still in the brain: %v", got)
+		}
+		if third := run(); third.Retracted != 0 {
+			t.Fatalf("a run with nothing changed retracted %d", third.Retracted)
 		}
 	})
 }

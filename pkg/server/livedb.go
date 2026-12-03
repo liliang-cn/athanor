@@ -506,15 +506,20 @@ const livedbRefusal = "this Athanor is confined to a list of databases and will 
 // livedbMayDial enforces Options.LiveDBHosts, before the store is asked for
 // anything at all. An empty list is unconfined.
 func (s *Server) livedbMayDial(w http.ResponseWriter, dsn string) bool {
-	if len(s.opts.LiveDBHosts) == 0 {
-		return true
-	}
-	host, port, ok := livedbDialHost(dsn)
-	if !ok || !livedbHostAllowed(s.opts.LiveDBHosts, host, port) {
+	if !s.livedbDialAllowed(dsn) {
 		httpError(w, http.StatusForbidden, livedbRefusal)
 		return false
 	}
 	return true
+}
+
+// livedbDialAllowed is the allow-list's answer, for either door.
+func (s *Server) livedbDialAllowed(dsn string) bool {
+	if len(s.opts.LiveDBHosts) == 0 {
+		return true
+	}
+	host, port, ok := livedbDialHost(dsn)
+	return ok && livedbHostAllowed(s.opts.LiveDBHosts, host, port)
 }
 
 // livedbHostAllowed matches a host against the list. An entry naming a bare

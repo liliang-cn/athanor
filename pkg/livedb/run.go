@@ -118,6 +118,13 @@ func (s *storeImpl) run(ctx context.Context, req RunRequest, actor string) (RunR
 			}
 			rep.Errors = append(rep.Errors, out.UnparsedStatements...)
 		}
+		if sw, ok := s.importer.(Sweeper); ok && len(rep.Errors) == 0 {
+			n, err := sw.Sweep(ctx, runSource(p.ID), rep.ID)
+			rep.Retracted = n
+			if err != nil {
+				rep.Errors = append(rep.Errors, "retract what earlier runs wrote: "+err.Error())
+			}
+		}
 	}
 	rep.EndedAt = s.at()
 
@@ -132,6 +139,7 @@ func (s *storeImpl) run(ctx context.Context, req RunRequest, actor string) (RunR
 		"rows_read":  rep.RowsRead,
 		"chunks":     rep.Chunks,
 		"triples":    rep.Triples,
+		"retracted":  rep.Retracted,
 		"drift":      rep.Drift,
 		"gone":       rep.Gone,
 	})
@@ -440,9 +448,12 @@ func orEmpty(in []string) []string {
 // reason the contract's own documentation says never to put a credential in
 // one. _by is the operator who ran it, _run the run whose report says how many
 // rows were read and what drifted.
+// runSource is the source every fact a plan's runs write carries.
+func runSource(plan string) string { return "athanor:livedb:" + plan }
+
 func runProvenance(p Plan, rep RunReport, actor string) map[string]string {
 	return map[string]string{
-		cortexdb.KeySource:   "athanor:livedb:" + p.ID,
+		cortexdb.KeySource:   runSource(p.ID),
 		cortexdb.KeyProducer: cortexdb.ProducerTabular,
 		cortexdb.KeyGrade:    cortexdb.GradeAsserted,
 		cortexdb.KeyBy:       actor,

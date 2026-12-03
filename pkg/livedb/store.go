@@ -12,6 +12,7 @@ import (
 
 	"github.com/liliang-cn/cortexdb/v2/pkg/connector"
 	"github.com/liliang-cn/cortexdb/v2/pkg/cortexdb"
+	"github.com/liliang-cn/cortexdb/v2/pkg/graph"
 	"github.com/liliang-cn/cortexdb/v2/pkg/importflow"
 	"github.com/liliang-cn/cortexdb/v2/pkg/sqldialect"
 )
@@ -361,4 +362,57 @@ type liveImporter struct{ db *cortexdb.DB }
 
 func (l liveImporter) Run(ctx context.Context, src importflow.Source, plan importflow.MappingPlan, provenance map[string]string) (*importflow.Report, error) {
 	return importflow.New(l.db, importflow.WithProvenance(provenance)).Run(ctx, src, plan)
+}
+
+// sweepBatch is how many stale facts one pass reads before deleting them.
+const sweepBatch = 2000
+
+// Sweep retracts every fact source's runs wrote other than keep's. Each goes
+// through the graph's own delete, which archives the row to history first, so
+// a value the database changed is still what the brain said as of before.
+func (l liveImporter) Sweep(ctx context.Context, source, keep string) (int, error) {
+	g := l.db.Graph()
+	removed := 0
+	for {
+		res, err := l.db.QueryCypher(ctx, cortexdb.CypherQueryRequest{
+			Query: `MATCH (s)-[r]->(o) WHERE r._source = $source AND r._run <> $keep
+RETURN s.value, r.predicate, r.triple_id`,
+			Params:  map[string]any{"source": source, "keep": keep},
+			MaxRows: sweepBatch,
+		})
+		if err != nil {
+			return removed, err
+		}
+		pass := 0
+		for _, row := range res.Rows {
+			subject, _ := row[0].(string)
+			predicate, _ := row[1].(string)
+			id, _ := row[2].(string)
+			if subject == "" || predicate == "" || id == "" {
+				continue
+			}
+			found, err := g.FindTriples(ctx, graph.TriplePattern{
+				Subject:   &graph.RDFTerm{Kind: graph.RDFTermIRI, Value: subject},
+				Predicate: &graph.RDFTerm{Kind: graph.RDFTermIRI, Value: predicate},
+			})
+			if err != nil {
+				return removed, err
+			}
+			for _, t := range found {
+				if t.ID != id {
+					continue
+				}
+				n, err := g.DeleteTripleCounted(ctx, t)
+				if err != nil {
+					return removed, err
+				}
+				removed += n
+				pass += n
+			}
+		}
+		// A pass that removed nothing would read the same rows again.
+		if !res.Truncated || pass == 0 {
+			return removed, nil
+		}
+	}
 }

@@ -237,6 +237,15 @@ curl -H "$K" -d '{"plan":"<id>","dsn":"...","dry_run":true}' \
 curl -H "$K" -d '{"plan":"<id>","dsn":"..."}' http://127.0.0.1:47832/athanor/livedb/follows
 ```
 
+The same five acts are on the gRPC port as `athanor.v1` (`ProposeLivedbPlan`,
+`AmendLivedbPlan`, `SignLivedbPlan`, `RunLivedbPlan`, `ListLivedbRuns`, and the
+reads), under the same operation in the key policy; a follow is REST only.
+
+A run replaces what the plan's earlier runs wrote. A value the database changed
+or a row it deleted is retracted into the brain's history once a full run has
+read without errors (`retracted` in the report), so a read as of before still
+finds it and a read of now does not answer with both.
+
 The signature is over a hash of the plan, so signing something you did not read
 is not a thing that can happen quietly: amend it and the hash moves, and the
 old signature is refused by name. The credential is never kept — the plan holds
