@@ -99,3 +99,17 @@ func TestAReadOnlyKeyCannotDecideOverTheReviewStream(t *testing.T) {
 		t.Fatalf("a read-only key was allowed onto the review stream: send=%v recv=%v", sendErr, recvErr)
 	}
 }
+
+func TestDiffJobsAuthorizationAllowsReadersAndDeniesMissingKey(t *testing.T) {
+	h := newHarness(t, &fakeRunner{})
+	c := alchemyv1.NewAlchemyClient(h.conn)
+
+	if _, err := c.DiffJobs(context.Background(), &alchemyv1.DiffJobsRequest{BaseJobId: "a", HeadJobId: "b"}); status.Code(err) != codes.Unauthenticated {
+		t.Fatalf("DiffJobs without a key answered %v, want Unauthenticated", err)
+	}
+	// A read-only key passes authorization and reaches alchemy, which answers
+	// NotFound for unknown jobs rather than PermissionDenied.
+	if _, err := c.DiffJobs(asKey("ro-secret"), &alchemyv1.DiffJobsRequest{BaseJobId: "a", HeadJobId: "b"}); status.Code(err) != codes.NotFound {
+		t.Fatalf("DiffJobs with a read-only key answered %v, want NotFound", err)
+	}
+}

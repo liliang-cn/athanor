@@ -11,11 +11,12 @@ import (
 
 	"github.com/liliang-cn/athanor/pkg/livedb"
 	athanorv1 "github.com/liliang-cn/athanor/proto/athanor/v1"
+	"github.com/liliang-cn/cortexdb/v2/pkg/importflow"
 )
 
 // The live-database workflow over gRPC: the same store, the same allow-list,
-// the same redaction and scrubbing as the REST door in livedb.go. A follow is
-// not here; it is a background job with REST routes of its own.
+// the same redaction and scrubbing as the REST doors in livedb.go and
+// livedb_follows.go.
 
 func livedbStatus(err error, dsn string) error {
 	switch {
@@ -208,4 +209,62 @@ func (a athanorService) ListLivedbRuns(ctx context.Context, req *athanorv1.ListL
 		out.Runs = append(out.Runs, livedbRunProto(r))
 	}
 	return out, nil
+}
+
+func livedbFollowProto(v livedbFollowView, note string) *athanorv1.LivedbFollow {
+	out := &athanorv1.LivedbFollow{
+		Id:        v.ID,
+		Plan:      v.Plan,
+		SourceKey: v.SourceKey,
+		Redacted:  v.Redacted,
+		Namespace: v.Namespace,
+		State:     v.State,
+		StartedAt: stamp(v.StartedAt),
+		Error:     v.Error,
+		Note:      note,
+	}
+	if v.StoppedAt != nil {
+		out.StoppedAt = stamp(*v.StoppedAt)
+	}
+	if v.FirstPass != nil {
+		out.FirstPass = livedbRunProto(*v.FirstPass)
+	}
+	return out
+}
+
+func (a athanorService) StartLivedbFollow(ctx context.Context, req *athanorv1.StartLivedbFollowRequest) (*athanorv1.LivedbFollow, error) {
+	var mapping *importflow.MappingPlan
+	if len(req.GetMappingJson()) > 0 {
+		var m importflow.MappingPlan
+		if err := json.Unmarshal(req.GetMappingJson(), &m); err != nil {
+			return nil, status.Errorf(codes.InvalidArgument, "mapping_json: %v", err)
+		}
+		mapping = &m
+	}
+	view, err := a.s.launchLivedbFollow(ctx, callerKey(ctx), livedbFollowRequest{
+		Plan:      req.GetPlan(),
+		DSN:       req.GetDsn(),
+		Mapping:   mapping,
+		Namespace: req.GetNamespace(),
+	})
+	if err != nil {
+		return nil, err
+	}
+	return livedbFollowProto(view, livedbFollowNote), nil
+}
+
+func (a athanorService) ListLivedbFollows(_ context.Context, _ *athanorv1.ListLivedbFollowsRequest) (*athanorv1.ListLivedbFollowsResponse, error) {
+	out := &athanorv1.ListLivedbFollowsResponse{}
+	for _, v := range a.s.follows.list() {
+		out.Follows = append(out.Follows, livedbFollowProto(v, ""))
+	}
+	return out, nil
+}
+
+func (a athanorService) StopLivedbFollow(ctx context.Context, req *athanorv1.StopLivedbFollowRequest) (*athanorv1.LivedbFollow, error) {
+	view, err := a.s.haltLivedbFollow(ctx, callerKey(ctx), req.GetId())
+	if err != nil {
+		return nil, err
+	}
+	return livedbFollowProto(view, ""), nil
 }

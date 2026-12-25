@@ -42,4 +42,5 @@ var alchemyAccess = map[string]authz.Access{
 	alchemyPrefix + "Decide":         authz.Write,
 	alchemyPrefix + "ExtendOntology": authz.Write,
 	alchemyPrefix + "Assert":         authz.Write,
+	alchemyPrefix + "DiffJobs":       authz.Read,
 }

@@ -32,6 +32,12 @@ service Athanor {
   // PublishOntology makes a version current and retires its lineage's
   // previous one.
   rpc PublishOntology(PublishOntologyRequest) returns (PublishOntologyResponse);
+  // ProposeOntology records a finished job's undeclared-type proposals against
+  // a vocabulary version.
+  rpc ProposeOntology(ProposeOntologyRequest) returns (OntologyVersion);
+  // ApproveOntology extends a proposed version with the accepted types and
+  // records who approved it.
+  rpc ApproveOntology(ApproveOntologyRequest) returns (OntologyVersion);
 
   // A database somebody else runs: the same workflow as /athanor/livedb. A
   // plan is proposed by reading the database's schema, amended, signed over
@@ -53,6 +59,29 @@ service Athanor {
   rpc RunLivedbPlan(RunLivedbPlanRequest) returns (LivedbRun);
   // ListLivedbRuns is a plan's runs, newest first.
   rpc ListLivedbRuns(ListLivedbRunsRequest) returns (ListLivedbRunsResponse);
+  // StartLivedbFollow starts a background CDC follow for a signed plan. The
+  // credential is held only in memory for the life of the follow and never
+  // stored or returned; a host outside ATHANOR_LIVEDB_HOSTS is PERMISSION_DENIED.
+  rpc StartLivedbFollow(StartLivedbFollowRequest) returns (LivedbFollow);
+  // ListLivedbFollows lists active and stopped background follows.
+  rpc ListLivedbFollows(ListLivedbFollowsRequest) returns (ListLivedbFollowsResponse);
+  // StopLivedbFollow stops and removes one background follow.
+  rpc StopLivedbFollow(StopLivedbFollowRequest) returns (LivedbFollow);
+
+  // Rules workflow: declare, publish, list, and fire Horn-clause rules.
+  rpc DraftRule(DraftRuleRequest) returns (RuleVersion);
+  rpc PublishRule(PublishRuleRequest) returns (PublishRuleResponse);
+  rpc ListRules(ListRulesRequest) returns (ListRulesResponse);
+  rpc ApplyRule(ApplyRuleRequest) returns (RuleFiring);
+
+  // Time-travel snapshots: name the present moment, list moments, and diff two.
+  rpc TakeSnapshot(TakeSnapshotRequest) returns (Snapshot);
+  rpc ListSnapshots(ListSnapshotsRequest) returns (ListSnapshotsResponse);
+  rpc DiffSnapshots(DiffSnapshotsRequest) returns (SnapshotDiff);
+
+  // BrainHealth reports structured diagnostics across CortexDB, loads,
+  // active LiveDB follows, and the decision ledger.
+  rpc BrainHealth(BrainHealthRequest) returns (BrainHealthResponse);
 }
 
 message LoadRequest {
@@ -141,6 +170,15 @@ message DropLoadResponse {
   string ledger_error = 4;
 }
 
+message OntologyProposal {
+  string kind = 1;
+  string type = 2;
+  int64 records = 3;
+  repeated string from = 4;
+  repeated string to = 5;
+  repeated string sources = 6;
+}
+
 message OntologyVersion {
   // id is name@version, the id alchemy stamps on every record it checked.
   string id = 1;
@@ -152,6 +190,12 @@ message OntologyVersion {
   bytes document = 5;
   string created_by = 6;
   string created_at = 7;
+  string part = 8;
+  repeated OntologyProposal proposals = 9;
+  string proposed_from = 10;
+  string approved_by = 11;
+  string approved_at = 12;
+  string note = 13;
 }
 
 message DraftOntologyRequest {
@@ -188,6 +232,25 @@ message PublishOntologyResponse {
   // retired is the version this one replaced, if any.
   string retired = 2;
   string by = 3;
+}
+
+message ProposeOntologyRequest {
+  string id = 1;
+  string job = 2;
+  string part = 3;
+  string note = 4;
+}
+
+message ApproveOntologyRequest {
+  string id = 1;
+  repeated string accept = 2;
+  // by is the person approving; required.
+  string by = 3;
+  string note = 4;
+  // new_id overrides the new version's id; empty increments the version half.
+  string new_id = 5;
+  // part overrides which part the accepted types are declared in.
+  string part = 6;
 }
 
 // LivedbPlan is a plan with the fields a client branches on, and the whole
@@ -277,4 +340,242 @@ message ListLivedbRunsRequest {
 
 message ListLivedbRunsResponse {
   repeated LivedbRun runs = 1;
+}
+
+message StartLivedbFollowRequest {
+  string plan = 1;
+  string dsn = 2;
+  // mapping_json is importflow.MappingPlan as JSON; empty derives one.
+  bytes mapping_json = 3;
+  // namespace is the RAG namespace rows land in; empty takes the plan id.
+  string namespace = 4;
+}
+
+message LivedbFollow {
+  string id = 1;
+  string plan = 2;
+  string source_key = 3;
+  string redacted = 4;
+  string namespace = 5;
+  // state: running | stopped
+  string state = 6;
+  // RFC 3339
+  string started_at = 7;
+  string stopped_at = 8;
+  string error = 9;
+  LivedbRun first_pass = 10;
+  string note = 11;
+}
+
+message ListLivedbFollowsRequest {}
+
+message ListLivedbFollowsResponse {
+  repeated LivedbFollow follows = 1;
+}
+
+message StopLivedbFollowRequest {
+  string id = 1;
+}
+
+message RuleVersion {
+  string id = 1;
+  string lineage = 2;
+  // state: draft | published | retired
+  string state = 3;
+  string parent = 4;
+  string text = 5;
+  string name = 6;
+  double confidence = 7;
+  double weight = 8;
+  map<string, string> metadata = 9;
+  string note = 10;
+  string created_by = 11;
+  // RFC 3339
+  string created_at = 12;
+  string published_by = 13;
+  string published_at = 14;
+  string retired_at = 15;
+}
+
+message DraftRuleRequest {
+  // document is the rule JSON (same shape as POST /athanor/rules).
+  bytes document = 1;
+  string note = 2;
+}
+
+message PublishRuleRequest {
+  string id = 1;
+  // by is who decided; empty takes the key's id.
+  string by = 2;
+  string note = 3;
+}
+
+message PublishRuleResponse {
+  RuleVersion rule = 1;
+  // retired is the version this one replaced, if any.
+  string retired = 2;
+  string by = 3;
+}
+
+message ListRulesRequest {
+  string lineage = 1;
+  string state = 2;
+}
+
+message ListRulesResponse {
+  repeated RuleVersion rules = 1;
+}
+
+message ApplyRuleRequest {
+  string id = 1;
+  // by is the person firing the rule (required).
+  string by = 2;
+  string note = 3;
+  string document = 4;
+  bool dry_run = 5;
+  bool delete_existing = 6;
+  int32 max_iterations = 7;
+  int32 max_derived = 8;
+}
+
+message DerivedEdge {
+  string edge_id = 1;
+  string from = 2;
+  string to = 3;
+  string type = 4;
+  double confidence = 5;
+  repeated string supports = 6;
+}
+
+message RuleFiring {
+  string act = 1;
+  string rule = 2;
+  string lineage = 3;
+  string by = 4;
+  string actor = 5;
+  // RFC 3339
+  string at = 6;
+  string note = 7;
+  bool dry_run = 8;
+  string document = 9;
+  int32 iterations = 10;
+  int32 candidates = 11;
+  repeated string created = 12;
+  repeated string unchanged = 13;
+  repeated string deleted = 14;
+  repeated DerivedEdge edges = 15;
+  repeated string unresolved = 16;
+  string ledger_error = 17;
+}
+
+message SnapshotCounts {
+  int64 nodes = 1;
+  int64 edges = 2;
+  int64 orphans = 3;
+}
+
+message SnapshotFooting {
+  map<string, string> ontologies = 1;
+  repeated string loads = 2;
+  bool more_loads = 3;
+  int64 load_count = 4;
+}
+
+message Snapshot {
+  string name = 1;
+  // RFC 3339
+  string at = 2;
+  // state: kept | dropped
+  string state = 3;
+  string actor = 4;
+  string by = 5;
+  string note = 6;
+  SnapshotCounts counts = 7;
+  bytes grades_json = 8;
+  SnapshotFooting footing = 9;
+  string replaced = 10;
+  string dropped_actor = 11;
+  string dropped_by = 12;
+  string dropped_at = 13;
+  string drop_note = 14;
+  // decision and ledger_error are populated by TakeSnapshot.
+  string decision = 15;
+  string ledger_error = 16;
+}
+
+message TakeSnapshotRequest {
+  string name = 1;
+  // by is the person taking the snapshot (required).
+  string by = 2;
+  string note = 3;
+  bool replace = 4;
+}
+
+message ListSnapshotsRequest {
+  string state = 1;
+  int32 limit = 2;
+}
+
+message ListSnapshotsResponse {
+  repeated Snapshot snapshots = 1;
+  int64 count = 2;
+}
+
+message SnapshotChange {
+  string id = 1;
+  // kind: added | withdrawn | regraded | changed
+  string kind = 2;
+  bool edge = 3;
+  string type = 4;
+  string label = 5;
+  string from = 6;
+  string to = 7;
+  string was_grade = 8;
+  string now_grade = 9;
+  bool fell = 10;
+}
+
+message SnapshotDiffCounts {
+  int64 added = 1;
+  int64 withdrawn = 2;
+  int64 regraded = 3;
+  int64 changed = 4;
+  int64 fell = 5;
+}
+
+message DiffSnapshotsRequest {
+  string from = 1;
+  string to = 2;
+  int32 limit = 3;
+  string cursor = 4;
+  repeated string node_types = 5;
+  repeated string edge_types = 6;
+}
+
+message SnapshotDiff {
+  Snapshot from = 1;
+  Snapshot to = 2;
+  repeated SnapshotChange changes = 3;
+  SnapshotDiffCounts counts = 4;
+  string next_cursor = 5;
+  bool truncated = 6;
+}
+
+message BrainHealthRequest {
+  // window_days bounds CortexDB's growth and supersession checks; 0 takes default (30).
+  int32 window_days = 1;
+}
+
+message BrainHealthResponse {
+  bool healthy = 1;
+  // RFC 3339
+  string checked_at = 2;
+  repeated string alerts = 3;
+  int64 loaded_graphs = 4;
+  int64 active_follows = 5;
+  int64 total_follows = 6;
+  int64 ledger_decisions = 7;
+  bytes graph_health_json = 8;
+  bytes contract_tally_json = 9;
+  repeated string errors = 10;
 }
