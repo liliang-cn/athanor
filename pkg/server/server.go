@@ -24,6 +24,7 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 
+	"github.com/liliang-cn/alchemy/pkg/cache"
 	"github.com/liliang-cn/alchemy/pkg/gateway"
 	"github.com/liliang-cn/alchemy/pkg/job"
 	"github.com/liliang-cn/alchemy/pkg/runner"
@@ -106,7 +107,15 @@ func New(ctx context.Context, opts Options) (*Server, error) {
 
 	run := opts.Runner
 	if run == nil {
-		r, err := runner.New(runner.Config{Factory: modelFactory{}})
+		extractionCache := opts.Cache
+		if extractionCache == nil && opts.CacheCapacity >= 0 {
+			capacity := opts.CacheCapacity
+			if capacity == 0 {
+				capacity = defaultCacheCapacity
+			}
+			extractionCache = cache.NewMemory(capacity)
+		}
+		r, err := runner.New(runner.Config{Factory: modelFactory{}, Cache: extractionCache})
 		if err != nil {
 			_ = db.Close()
 			return nil, fmt.Errorf("athanor: pipeline: %w", err)
@@ -231,6 +240,7 @@ func New(ctx context.Context, opts Options) (*Server, error) {
 	// load name is the caller's own string.
 	mux.HandleFunc("/athanor/decisions", s.handleDecisions)
 	mux.HandleFunc("/athanor/decisions/{id...}", s.handleDecisionChain)
+	mux.Handle("/athanor/health", s.requireKey(http.HandlerFunc(s.handleHealth)))
 	mux.Handle("/metrics", s.requireKey(metrics.Handler()))
 	mux.Handle("/debug/vars", s.requireKey(expvar.Handler()))
 	mux.HandleFunc("/healthz", func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("ok\n")) })

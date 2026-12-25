@@ -120,3 +120,66 @@ func TestTheLivedbGRPCDoorKeepsThePolicyAndItsRefusals(t *testing.T) {
 type dsnError struct{ dsn string }
 
 func (e *dsnError) Error() string { return "dial " + e.dsn + ": connection refused" }
+
+func TestLivedbFollowsOverGRPC(t *testing.T) {
+	h, f := followHarness(t)
+	c := athanorv1.NewAthanorClient(h.conn)
+
+	// Reader cannot start a follow, may list.
+	if _, err := c.StartLivedbFollow(asKey("ro-secret"), &athanorv1.StartLivedbFollowRequest{Plan: "plan-1", Dsn: livedbDSN}); status.Code(err) != codes.PermissionDenied {
+		t.Fatalf("a reader started a follow over gRPC: %v", err)
+	}
+	initial, err := c.ListLivedbFollows(asKey("ro-secret"), &athanorv1.ListLivedbFollowsRequest{})
+	if err != nil || len(initial.GetFollows()) != 0 {
+		t.Fatalf("initial ListLivedbFollows = %+v (%v)", initial, err)
+	}
+
+	// Host allow-list refuses disallowed hosts before touching the store.
+	h.srv.opts.LiveDBHosts = []string{"db.elsewhere"}
+	if _, err := c.StartLivedbFollow(asKey("op-secret"), &athanorv1.StartLivedbFollowRequest{Plan: "plan-1", Dsn: livedbDSN}); status.Code(err) != codes.PermissionDenied {
+		t.Fatalf("disallowed host answered %v, want PermissionDenied", err)
+	}
+	h.srv.opts.LiveDBHosts = []string{"db.internal"}
+
+	// Start succeeds and never leaks the credential.
+	started, err := c.StartLivedbFollow(asKey("op-secret"), &athanorv1.StartLivedbFollowRequest{Plan: "plan-1", Dsn: livedbDSN, Namespace: "crm"})
+	if err != nil {
+		t.Fatalf("StartLivedbFollow: %v", err)
+	}
+	f.awaitRun(t)
+	if started.GetId() == "" || started.GetPlan() != "plan-1" || started.GetState() != livedbFollowRunning || started.GetNamespace() != "crm" {
+		t.Fatalf("started = %+v", started)
+	}
+	if strings.Contains(started.String(), livedbPassword_) || strings.Contains(started.String(), livedbDSN) {
+		t.Fatalf("StartLivedbFollow leaked credential: %s", started.String())
+	}
+
+	// Second follow of the same plan is AlreadyExists.
+	if _, err := c.StartLivedbFollow(asKey("op-secret"), &athanorv1.StartLivedbFollowRequest{Plan: "plan-1", Dsn: livedbDSN}); status.Code(err) != codes.AlreadyExists {
+		t.Fatalf("second follow answered %v, want AlreadyExists", err)
+	}
+
+	listed, err := c.ListLivedbFollows(asKey("ro-secret"), &athanorv1.ListLivedbFollowsRequest{})
+	if err != nil || len(listed.GetFollows()) != 1 || listed.GetFollows()[0].GetId() != started.GetId() {
+		t.Fatalf("ListLivedbFollows = %+v (%v)", listed, err)
+	}
+
+	// Reader cannot stop; operator can.
+	if _, err := c.StopLivedbFollow(asKey("ro-secret"), &athanorv1.StopLivedbFollowRequest{Id: started.GetId()}); status.Code(err) != codes.PermissionDenied {
+		t.Fatalf("a reader stopped a follow over gRPC: %v", err)
+	}
+	stopped, err := c.StopLivedbFollow(asKey("op-secret"), &athanorv1.StopLivedbFollowRequest{Id: started.GetId()})
+	if err != nil {
+		t.Fatalf("StopLivedbFollow: %v", err)
+	}
+	if stopped.GetState() != livedbFollowStopped || stopped.GetId() != started.GetId() {
+		t.Fatalf("stopped = %+v", stopped)
+	}
+	f.awaitRunReturn(t)
+
+	// Stopping again is NotFound without echoing the id back.
+	_, err = c.StopLivedbFollow(asKey("op-secret"), &athanorv1.StopLivedbFollowRequest{Id: started.GetId()})
+	if status.Code(err) != codes.NotFound || strings.Contains(err.Error(), started.GetId()) {
+		t.Fatalf("stopping unknown follow answered %v", err)
+	}
+}

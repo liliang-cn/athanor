@@ -1,6 +1,7 @@
 package server
 
 import (
+	"github.com/liliang-cn/alchemy/pkg/cache"
 	"github.com/liliang-cn/alchemy/pkg/service"
 	"github.com/liliang-cn/cortexdb/v2/pkg/cortexdb"
 )
@@ -66,7 +67,18 @@ type Options struct {
 	// Runner replaces the extraction pipeline. Nil is the real one; a test
 	// supplies one that returns what it says, so nothing here needs a model.
 	Runner service.Runner
+
+	// Cache is alchemy's content-addressed extraction cache. When nil and
+	// CacheCapacity >= 0, New instantiates an in-process LRU cache (default
+	// 4096 entries) so Athanor avoids paying twice for identical chunks. Set
+	// CacheCapacity < 0 to disable caching.
+	Cache cache.Cache
+	// CacheCapacity bounds the default in-process extraction cache. Zero takes
+	// the default (4096); negative disables caching when Cache is nil.
+	CacheCapacity int
 }
+
+const defaultCacheCapacity = 4096
 
 func (o Options) withDefaults() Options {
 	if o.GRPCAddr == "" {

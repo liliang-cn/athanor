@@ -12,6 +12,9 @@ import (
 	"sync"
 	"time"
 
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
+
 	"github.com/liliang-cn/athanor/pkg/livedb"
 	"github.com/liliang-cn/cortexdb/v2/pkg/authz"
 	"github.com/liliang-cn/cortexdb/v2/pkg/importflow"
@@ -353,7 +356,7 @@ func (s *Server) handleLivedbFollows(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// startLivedbFollow launches one.
+// startLivedbFollow launches one over HTTP.
 func (s *Server) startLivedbFollow(w http.ResponseWriter, r *http.Request) {
 	key, ok := s.authorizeLivedb(w, r, authz.Write)
 	if !ok {
@@ -363,22 +366,33 @@ func (s *Server) startLivedbFollow(w http.ResponseWriter, r *http.Request) {
 	if !decodeBody(w, r, &req) {
 		return
 	}
+	view, err := s.launchLivedbFollow(r.Context(), key, req)
+	if err != nil {
+		followHTTPError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusAccepted, map[string]any{"follow": view, "note": livedbFollowNote})
+}
+
+// launchLivedbFollow validates, admits, starts, and ledger-records one
+// background follow. Shared by POST /athanor/livedb/follows and
+// athanor.v1 StartLivedbFollow so both doors keep the exact same allow-list,
+// redaction, scrubbing, single-follow-per-plan invariant, and ledger mirroring.
+func (s *Server) launchLivedbFollow(ctx context.Context, key authz.Key, req livedbFollowRequest) (livedbFollowView, error) {
 	planID := strings.TrimSpace(req.Plan)
 	if planID == "" {
-		httpError(w, http.StatusBadRequest, "plan is required: only a signed plan is followed")
-		return
+		return livedbFollowView{}, status.Error(codes.InvalidArgument, "plan is required: only a signed plan is followed")
 	}
 	dsn := strings.TrimSpace(req.DSN)
 	if dsn == "" {
-		httpError(w, http.StatusBadRequest, "dsn is required: the store never kept the credential, and a follow needs it for as long as it runs")
-		return
+		return livedbFollowView{}, status.Error(codes.InvalidArgument, "dsn is required: the store never kept the credential, and a follow needs it for as long as it runs")
 	}
-	if !s.livedbMayDial(w, dsn) {
-		return
+	if !s.livedbDialAllowed(dsn) {
+		return livedbFollowView{}, status.Error(codes.PermissionDenied, livedbRefusal)
 	}
-	store, ok := s.livedbReady(w)
-	if !ok {
-		return
+	store, err := s.livedb()
+	if err != nil {
+		return livedbFollowView{}, status.Error(codes.Unavailable, "the live-database store is not available on this server: "+err.Error())
 	}
 	// The plan is read before anything is launched, for the two things a
 	// background job cannot report well: that there is no such plan, and that
@@ -386,25 +400,22 @@ func (s *Server) startLivedbFollow(w http.ResponseWriter, r *http.Request) {
 	// answer to the request that made them rather than a line in a listing
 	// somebody has to go and read. It is also where the redacted source comes
 	// from, which is how every later answer names this database.
-	plan, err := store.Get(r.Context(), planID)
+	plan, err := store.Get(ctx, planID)
 	if err != nil {
-		livedbError(w, err, dsn)
-		return
+		return livedbFollowView{}, livedbStatus(err, dsn)
 	}
 	if plan.State != livedb.Signed {
-		livedbError(w, fmt.Errorf("%w: %s is %s", livedb.ErrUnsigned, plan.ID, plan.State), dsn)
-		return
+		return livedbFollowView{}, livedbStatus(fmt.Errorf("%w: %s is %s", livedb.ErrUnsigned, plan.ID, plan.State), dsn)
 	}
 
 	id, err := mintLivedbFollowID()
 	if err != nil {
-		httpError(w, http.StatusInternalServerError, err.Error())
-		return
+		return livedbFollowView{}, status.Error(codes.Internal, err.Error())
 	}
 	// The context is the server's, with the key the door authorized carried
 	// forward so that the run's own ledger entry names the credential that
 	// asked for it and not the open-deployment placeholder.
-	ctx, cancel := context.WithCancel(withCallerKey(s.followContext(), key))
+	fctx, cancel := context.WithCancel(withCallerKey(s.followContext(), key))
 	st := &livedbFollowState{
 		id: id, plan: plan.ID, sourceKey: plan.SourceKey, redacted: plan.Source.Redacted,
 		namespace: strings.TrimSpace(req.Namespace), startedAt: time.Now().UTC(),
@@ -413,20 +424,18 @@ func (s *Server) startLivedbFollow(w http.ResponseWriter, r *http.Request) {
 	refusal, open := s.follows.admit(st)
 	if !open {
 		cancel()
-		httpError(w, http.StatusServiceUnavailable, "this server is shutting down and is not starting new follows")
-		return
+		return livedbFollowView{}, status.Error(codes.Unavailable, "this server is shutting down and is not starting new follows")
 	}
 	if refusal != "" {
 		cancel()
-		httpError(w, http.StatusConflict, refusal)
-		return
+		return livedbFollowView{}, status.Error(codes.AlreadyExists, refusal)
 	}
 
 	mapping, namespace := req.Mapping, st.namespace
 	go func() {
 		defer s.follows.wg.Done()
 		defer cancel()
-		report, err := store.Run(ctx, livedb.RunRequest{
+		report, err := store.Run(fctx, livedb.RunRequest{
 			Plan: st.plan, DSN: dsn, Mapping: mapping, Namespace: namespace, Follow: true,
 		}, key.ID)
 		failure := ""
@@ -443,13 +452,41 @@ func (s *Server) startLivedbFollow(w http.ResponseWriter, r *http.Request) {
 			// written by the DELETE, and one that ended because the server
 			// ended is not an act anybody performed — recording that would
 			// also be a write into a brain that is closing.
-			s.recordLivedbFollow(ctx, livedbActUnfollow, view, "the change stream ended")
+			s.recordLivedbFollow(fctx, livedbActUnfollow, view, "the change stream ended")
 		}
 	}()
 
 	view := s.follows.viewOf(st)
-	s.recordLivedbFollow(withCallerKey(r.Context(), key), livedbActFollow, view, "keeping the brain in step with "+plan.Source.Redacted)
-	writeJSON(w, http.StatusAccepted, map[string]any{"follow": view, "note": livedbFollowNote})
+	s.recordLivedbFollow(withCallerKey(ctx, key), livedbActFollow, view, "keeping the brain in step with "+plan.Source.Redacted)
+	return view, nil
+}
+
+// haltLivedbFollow stops and removes one follow and records the stop in the
+// ledger. Shared by DELETE /athanor/livedb/follows/{id} and athanor.v1
+// StopLivedbFollow.
+func (s *Server) haltLivedbFollow(ctx context.Context, key authz.Key, rawID string) (livedbFollowView, error) {
+	id := ledgerTrim(rawID)
+	if id == "" {
+		return livedbFollowView{}, status.Error(codes.InvalidArgument, "a follow id is required")
+	}
+	view, held := s.follows.remove(id)
+	if !held {
+		// The id is not quoted back. It is the caller's own string and this
+		// is the one route whose caller might have pasted a connection string
+		// where an id belongs, and a 404 is not worth the chance of putting
+		// one in a response body.
+		return livedbFollowView{}, status.Error(codes.NotFound, "this server is not following anything under that id; a follow does not survive a restart, because the credential it needs was never stored")
+	}
+	s.recordLivedbFollow(withCallerKey(ctx, key), livedbActUnfollow, view, "stopped by hand")
+	return view, nil
+}
+
+func followHTTPError(w http.ResponseWriter, err error) {
+	code := statusHTTP(err)
+	if status.Code(err) == codes.Unavailable {
+		code = http.StatusServiceUnavailable
+	}
+	httpError(w, code, status.Convert(err).Message())
 }
 
 // viewOf renders one follow under the lock, for a caller holding the state
@@ -479,16 +516,11 @@ func (s *Server) handleLivedbFollow(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	view, held := s.follows.remove(id)
-	if !held {
-		// The id is not quoted back. It is the caller's own string and this
-		// is the one route whose caller might have pasted a connection string
-		// where an id belongs, and a 404 is not worth the chance of putting
-		// one in a response body.
-		httpError(w, http.StatusNotFound, "this server is not following anything under that id; a follow does not survive a restart, because the credential it needs was never stored")
+	view, err := s.haltLivedbFollow(r.Context(), key, id)
+	if err != nil {
+		followHTTPError(w, err)
 		return
 	}
-	s.recordLivedbFollow(withCallerKey(r.Context(), key), livedbActUnfollow, view, "stopped by hand")
 	writeJSON(w, http.StatusOK, map[string]any{"follow": view})
 }
 
