@@ -90,6 +90,9 @@ func (s *Server) brainHealth(ctx context.Context, windowDays int) BrainHealthSum
 		summary.LedgerDecisions = len(decisions)
 	}
 
+	if len(summary.Alerts) > 0 {
+		s.emitHealthAlerts(summary)
+	}
 	return summary
 }
 

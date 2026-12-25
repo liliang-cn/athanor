@@ -19,8 +19,10 @@ import (
 	"net/http"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgxpool"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 
@@ -64,6 +66,9 @@ type Server struct {
 	follows     *livedbFollowSet
 	followCtx   context.Context
 	stopFollows context.CancelFunc
+	bgWG        sync.WaitGroup
+	webhook     *webhookDispatcher
+	pgPool      *pgxpool.Pool
 	// vaultOnce is where reversible masking keeps its originals, opened on
 	// first use and never inside the brain (vault.go).
 	vaultOnce vaultHandle
@@ -86,6 +91,14 @@ func New(ctx context.Context, opts Options) (*Server, error) {
 	if opts.DBPath == "" {
 		return nil, errors.New("athanor: a database path or DSN is required")
 	}
+	if opts.SnapshotEvery < 0 {
+		return nil, errors.New("athanor: snapshot interval cannot be negative")
+	}
+	webhookCfg, err := opts.Webhook.normalized()
+	if err != nil {
+		return nil, err
+	}
+	opts.Webhook = webhookCfg
 
 	keys, err := authz.Resolve(opts.KeyFile, opts.Token)
 	if err != nil {
@@ -105,31 +118,95 @@ func New(ctx context.Context, opts Options) (*Server, error) {
 		return nil, fmt.Errorf("athanor: open brain: %w", err)
 	}
 
+	bgCtx, stopBg := context.WithCancel(ctx)
+	var pgPool *pgxpool.Pool
+	cleanup := func() {
+		stopBg()
+		if pgPool != nil {
+			pgPool.Close()
+		}
+		_ = db.Close()
+	}
+
+	var jobStore job.Store
 	run := opts.Runner
-	if run == nil {
+	if isDSN(opts.DBPath) && run == nil {
+		pool, err := pgxpool.New(ctx, opts.DBPath)
+		if err != nil {
+			cleanup()
+			return nil, fmt.Errorf("athanor: postgres pool: %s", livedbScrub(err.Error(), opts.DBPath))
+		}
+		pgPool = pool
+
+		pgJobs, err := job.NewPG(pgPool, job.PGConfig{Config: job.Config{Capacity: opts.JobCapacity}})
+		if err != nil {
+			cleanup()
+			return nil, fmt.Errorf("athanor: postgres job store: %s", livedbScrub(err.Error(), opts.DBPath))
+		}
+		if err := pgJobs.Migrate(ctx); err != nil {
+			cleanup()
+			return nil, fmt.Errorf("athanor: postgres job migrate: %s", livedbScrub(err.Error(), opts.DBPath))
+		}
+		jobStore = pgJobs
+
 		extractionCache := opts.Cache
 		if extractionCache == nil && opts.CacheCapacity >= 0 {
-			capacity := opts.CacheCapacity
-			if capacity == 0 {
-				capacity = defaultCacheCapacity
+			maxEntries := opts.CacheCapacity
+			if maxEntries == 0 {
+				maxEntries = defaultCacheCapacity
 			}
-			extractionCache = cache.NewMemory(capacity)
+			pgCache, err := cache.NewPostgres(ctx, pgPool, cache.PostgresConfig{MaxEntries: maxEntries})
+			if err != nil {
+				cleanup()
+				return nil, fmt.Errorf("athanor: postgres cache: %s", livedbScrub(err.Error(), opts.DBPath))
+			}
+			extractionCache = pgCache
 		}
 		r, err := runner.New(runner.Config{Factory: modelFactory{}, Cache: extractionCache})
 		if err != nil {
-			_ = db.Close()
+			cleanup()
 			return nil, fmt.Errorf("athanor: pipeline: %w", err)
 		}
 		run = r
+	} else {
+		jobStore = job.New(job.Config{Capacity: opts.JobCapacity})
+		if run == nil {
+			extractionCache := opts.Cache
+			if extractionCache == nil && opts.CacheCapacity >= 0 {
+				capacity := opts.CacheCapacity
+				if capacity == 0 {
+					capacity = defaultCacheCapacity
+				}
+				extractionCache = cache.NewMemory(capacity)
+			}
+			r, err := runner.New(runner.Config{Factory: modelFactory{}, Cache: extractionCache})
+			if err != nil {
+				cleanup()
+				return nil, fmt.Errorf("athanor: pipeline: %w", err)
+			}
+			run = r
+		}
 	}
+
+	webhook := newWebhookDispatcher(bgCtx, webhookCfg)
+	if webhook != nil {
+		jobStore = &notifyingJobStore{
+			Store: jobStore,
+			onHold: func(jobID string, why job.HoldReason) {
+				webhook.emit(reviewNeededWebhookEvent(jobID, why))
+			},
+		}
+	}
+
 	svc, err := service.New(service.Config{
 		Runner: run,
-		Store:  job.New(job.Config{Capacity: opts.JobCapacity}),
+		Store:  jobStore,
 		Token:  internal,
 		Spool:  opts.Spool,
 	})
 	if err != nil {
-		_ = db.Close()
+		webhook.close()
+		cleanup()
 		return nil, fmt.Errorf("athanor: pipeline service: %w", err)
 	}
 
@@ -144,8 +221,8 @@ func New(ctx context.Context, opts Options) (*Server, error) {
 		opts: opts, db: db, keys: keys, internal: internal,
 		describe: opts.DBPath, alchemy: svc, ledger: brainLedger{db: db}, metrics: metrics,
 		grpcAddrReady: make(chan struct{}), follows: newLivedbFollowSet(),
+		followCtx: bgCtx, stopFollows: stopBg, webhook: webhook, pgPool: pgPool,
 	}
-	s.followCtx, s.stopFollows = context.WithCancel(ctx)
 
 	// One listener, two services, one policy. Metrics wrap authorization so
 	// denials are counted — the lesson CortexDB's own server learned.
@@ -167,14 +244,19 @@ func New(ctx context.Context, opts Options) (*Server, error) {
 	// The live graph reads through the same handle the loads write through.
 	view, err := liveview.New(ctx, liveview.SourceFor(db, opts.DBPath), liveview.DefaultInterval, false)
 	if err != nil {
-		_ = db.Close()
+		svc.Close()
+		webhook.close()
+		cleanup()
 		return nil, fmt.Errorf("athanor: live view: %w", err)
 	}
 	s.view = view
 
 	brainREST, err := httpapi.NewWithPolicy(db, httpapi.Options{Keys: keys, DBPath: opts.DBPath})
 	if err != nil {
-		_ = db.Close()
+		_ = view.Close()
+		svc.Close()
+		webhook.close()
+		cleanup()
 		return nil, fmt.Errorf("athanor: brain REST: %w", err)
 	}
 
@@ -240,6 +322,8 @@ func New(ctx context.Context, opts Options) (*Server, error) {
 	// load name is the caller's own string.
 	mux.HandleFunc("/athanor/decisions", s.handleDecisions)
 	mux.HandleFunc("/athanor/decisions/{id...}", s.handleDecisionChain)
+	mux.HandleFunc("/athanor/webhook/test", s.handleWebhookTest)
+	mux.Handle("/mcp", s.mcpHandler())
 	mux.Handle("/athanor/health", s.requireKey(http.HandlerFunc(s.handleHealth)))
 	mux.Handle("/metrics", s.requireKey(metrics.Handler()))
 	mux.Handle("/debug/vars", s.requireKey(expvar.Handler()))
@@ -254,6 +338,7 @@ func New(ctx context.Context, opts Options) (*Server, error) {
 	// have falls through to index.html, because the router is in the browser.
 	mux.Handle("/", webAssets(webDist()))
 	s.mux = mux
+	s.startSnapshotScheduler()
 	return s, nil
 }
 
@@ -337,6 +422,7 @@ func (s *Server) shutdown() {
 	// Before the listeners, so that nothing new starts one, and before the
 	// brain is closed either here or in Close.
 	s.stopFollowing()
+	s.bgWG.Wait()
 	if s.http != nil {
 		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 		_ = s.http.Shutdown(ctx)
@@ -357,7 +443,12 @@ func (s *Server) Close() error {
 	// started. It is idempotent, and it is what makes closing the brain below
 	// safe: a follow writes into it.
 	s.stopFollowing()
+	s.bgWG.Wait()
+	s.webhook.close()
 	s.alchemy.Close()
+	if s.pgPool != nil {
+		s.pgPool.Close()
+	}
 	if s.view != nil {
 		_ = s.view.Close()
 	}

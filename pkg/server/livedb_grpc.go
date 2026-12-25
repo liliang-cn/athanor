@@ -184,6 +184,7 @@ func (a athanorService) RunLivedbPlan(ctx context.Context, req *athanorv1.RunLiv
 	if err != nil {
 		return nil, livedbStatus(err, dsn)
 	}
+	a.s.emitLivedbDrift(report)
 	return livedbRunProto(report), nil
 }
 

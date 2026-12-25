@@ -438,6 +438,7 @@ func (s *Server) launchLivedbFollow(ctx context.Context, key authz.Key, req live
 		report, err := store.Run(fctx, livedb.RunRequest{
 			Plan: st.plan, DSN: dsn, Mapping: mapping, Namespace: namespace, Follow: true,
 		}, key.ID)
+		s.emitLivedbDrift(report)
 		failure := ""
 		if err != nil {
 			// Scrubbed with the credential this start carried, because a

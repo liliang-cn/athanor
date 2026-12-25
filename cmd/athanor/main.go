@@ -14,13 +14,20 @@
 //	ATHANOR_SPOOL       where uploaded sources wait; default the OS temp dir
 //	ATHANOR_LIVEDB_HOSTS  host or host:port list /athanor/livedb may dial,
 //	                      comma-separated; empty is unconfined
-//	ATHANOR_VAULT         where reversible masking keeps its originals
-//	ATHANOR_VAULT_KEY     the vault key file; with none there is no vault
-//	ATHANOR_VAULT_TENANT  names this deployment's tokens in a shared vault
-//	OPENAI_BASE_URL etc the brain's embedder, exactly as cortexdb-grpc reads them
+//	ATHANOR_VAULT           where reversible masking keeps its originals
+//	ATHANOR_VAULT_KEY       the vault key file; with none there is no vault
+//	ATHANOR_VAULT_TENANT    names this deployment's tokens in a shared vault
+//	ATHANOR_CACHE_CAPACITY  extraction cache size (0 default 4096, <0 off)
+//	ATHANOR_WEBHOOK_URL     operational event webhook endpoint
+//	ATHANOR_WEBHOOK_SECRET  HMAC-SHA256 secret for X-Athanor-Signature
+//	ATHANOR_WEBHOOK_FORMAT  generic | wecom | dingtalk | feishu
+//	ATHANOR_SNAPSHOT_EVERY  automatic snapshot interval (e.g. 24h; empty/0 off)
+//	OPENAI_BASE_URL etc     the brain's embedder, exactly as cortexdb-grpc reads them
 //
 // `athanor -health` probes a running server's gRPC port and exits non-zero
 // when it is not serving, so the binary is its own liveness check.
+// `athanor backup` / `athanor restore` perform online SQLite hot snapshots and
+// validated archive restores.
 package main
 
 import (
@@ -30,6 +37,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -72,8 +80,34 @@ func defaultDB() string {
 	return filepath.Join(home, ".athanor", "brain.db")
 }
 
+func envIntOr(key string, fallback int) int {
+	v := strings.TrimSpace(os.Getenv(key))
+	if v == "" {
+		return fallback
+	}
+	n, err := strconv.Atoi(v)
+	if err != nil {
+		return fallback
+	}
+	return n
+}
+
 func main() {
 	_ = godotenv.Load()
+	if len(os.Args) > 1 {
+		switch os.Args[1] {
+		case "backup":
+			if err := runBackupCLI(os.Args[2:]); err != nil {
+				log.Fatal(err)
+			}
+			return
+		case "restore":
+			if err := runRestoreCLI(os.Args[2:]); err != nil {
+				log.Fatal(err)
+			}
+			return
+		}
+	}
 	var (
 		dbPath   = flag.String("db", envOr("ATHANOR_DB", defaultDB()), "brain path or postgres:// DSN")
 		grpcAddr = flag.String("addr", envOr("ATHANOR_GRPC_ADDR", "127.0.0.1:47831"), "gRPC listen address")
@@ -91,6 +125,16 @@ func main() {
 			"file holding the vault key (32 raw bytes or 64 hex chars); with none there is no vault")
 		vaultTenant = flag.String("vault-tenant", envOr("ATHANOR_VAULT_TENANT", ""),
 			"names this deployment's tokens in a shared vault file; empty is \"athanor\"")
+		cacheCapacity = flag.Int("cache-capacity", envIntOr("ATHANOR_CACHE_CAPACITY", 0),
+			"extraction cache capacity (0 uses default 4096; negative disables caching)")
+		webhookURL = flag.String("webhook-url", envOr("ATHANOR_WEBHOOK_URL", ""),
+			"operational event webhook URL (empty disables webhooks)")
+		webhookSecret = flag.String("webhook-secret", os.Getenv("ATHANOR_WEBHOOK_SECRET"),
+			"HMAC-SHA256 secret for X-Athanor-Signature header")
+		webhookFormat = flag.String("webhook-format", envOr("ATHANOR_WEBHOOK_FORMAT", "generic"),
+			"webhook payload format: generic, wecom, dingtalk, or feishu")
+		snapshotEveryRaw = flag.String("snapshot-every", envOr("ATHANOR_SNAPSHOT_EVERY", ""),
+			"automatic snapshot interval as Go duration (e.g. 24h; empty or 0 disables)")
 	)
 	flag.Parse()
 
@@ -100,6 +144,18 @@ func main() {
 		}
 		log.Printf("ok %s", *grpcAddr)
 		return
+	}
+
+	var snapshotEvery time.Duration
+	if raw := strings.TrimSpace(*snapshotEveryRaw); raw != "" && raw != "0" {
+		d, err := time.ParseDuration(raw)
+		if err != nil {
+			log.Fatalf("snapshot-every %q: %v", raw, err)
+		}
+		if d < 0 {
+			log.Fatalf("snapshot-every %q: duration must be >= 0", raw)
+		}
+		snapshotEvery = d
 	}
 
 	if dir := filepath.Dir(*dbPath); !isDSN(*dbPath) {
@@ -123,7 +179,14 @@ func main() {
 		KeyFile: *keyFile, Token: *token, BackupDir: *backup, Spool: *spool,
 		LiveDBHosts: hostList(*liveHost),
 		VaultPath:   *vaultPath, VaultKeyFile: *vaultKey, VaultTenant: *vaultTenant,
-		Embedder: emb,
+		Embedder:      emb,
+		CacheCapacity: *cacheCapacity,
+		Webhook: server.WebhookConfig{
+			URL:    *webhookURL,
+			Secret: *webhookSecret,
+			Format: *webhookFormat,
+		},
+		SnapshotEvery: snapshotEvery,
 	})
 	if err != nil {
 		log.Fatal(err)

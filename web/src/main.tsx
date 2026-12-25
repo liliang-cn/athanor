@@ -15,6 +15,9 @@ import { LiveDb } from "@/routes/livedb";
 import { Review } from "@/routes/review";
 import { Runs } from "@/routes/runs";
 import { Follows } from "@/routes/follows";
+import { Rules } from "@/routes/rules";
+import { Snapshots } from "@/routes/snapshots";
+import { Health } from "@/routes/health";
 
 /**
  * Nothing behind the door is rendered until the session is known: a flash of
@@ -38,8 +41,11 @@ function App() {
         <Route path="review" element={<Review />} />
         <Route path="review/:jobId" element={<Review />} />
         <Route path="ontology" element={<Ontology />} />
+        <Route path="rules" element={<Rules />} />
+        <Route path="snapshots" element={<Snapshots />} />
         <Route path="decisions" element={<Decisions />} />
         <Route path="decisions/*" element={<DecisionChain />} />
+        <Route path="health" element={<Health />} />
         <Route path="import" element={<Import />} />
         <Route path="import/livedb" element={<LiveDb />} />
         <Route path="import/runs" element={<Runs />} />

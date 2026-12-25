@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { Activity, AlertTriangle, CheckCircle2, ChevronRight } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { GradeBadge } from "@/components/grade-badge";
 import { Empty, LoadFailed } from "@/components/empty";
-import { api } from "@/lib/api";
-import { GRADES, GRADE_MEANING, type Shelf as ShelfData } from "@/lib/types";
+import { api, healthApi } from "@/lib/api";
+import { GRADES, GRADE_MEANING, type BrainHealthSummary, type Shelf as ShelfData } from "@/lib/types";
 
 /**
  * What the brain holds, and how much of it anybody checked.
@@ -17,22 +19,54 @@ import { GRADES, GRADE_MEANING, type Shelf as ShelfData } from "@/lib/types";
 export function Shelf() {
   const [data, setData] = useState<ShelfData | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [health, setHealth] = useState<BrainHealthSummary | null>(null);
 
   useEffect(() => {
     api
       .get<ShelfData>("/api/shelf")
       .then(setData)
       .catch((e: Error) => setError(e.message));
+    healthApi
+      .get()
+      .then(setHealth)
+      .catch(() => {
+        // Health summary is secondary here; /health reports full diagnostics and errors.
+      });
   }, []);
 
   return (
     <div className="space-y-6">
-      <header>
-        <h1 className="text-xl font-semibold tracking-tight">Shelf</h1>
-        <p className="text-muted-foreground mt-1 text-sm text-pretty">
-          Every record carries which file, which chunk and which producer it came from, and a grade.
-          This is the count, including the bad ones.
-        </p>
+      <header className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-semibold tracking-tight">Shelf</h1>
+          <p className="text-muted-foreground mt-1 text-sm text-pretty">
+            Every record carries which file, which chunk and which producer it came from, and a grade.
+            This is the count, including the bad ones.
+          </p>
+        </div>
+        <Link
+          to="/health"
+          className="hover:bg-accent/60 inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-xs transition-colors"
+        >
+          {health ? (
+            health.healthy ? (
+              <CheckCircle2 className="text-verified size-3.5 shrink-0" aria-hidden />
+            ) : (
+              <AlertTriangle className="text-refused size-3.5 shrink-0" aria-hidden />
+            )
+          ) : (
+            <Activity className="text-muted-foreground size-3.5 shrink-0" aria-hidden />
+          )}
+          <span className="font-medium">
+            {health ? (health.healthy ? "Healthy" : `${health.alerts?.length ?? 0} alerts`) : "Health"}
+          </span>
+          {health && (
+            <span className="text-muted-foreground tabular-nums">
+              · {health.loaded_graphs} graphs · {health.active_follows} follows
+            </span>
+          )}
+          <ChevronRight className="text-muted-foreground size-3.5 shrink-0" aria-hidden />
+        </Link>
       </header>
 
       {error && <LoadFailed what="The shelf" error={error} />}

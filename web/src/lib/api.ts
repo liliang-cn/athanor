@@ -1,3 +1,23 @@
+import type {
+  BrainHealthSummary,
+  Rule,
+  RuleApplyRequest,
+  RuleDraftRequest,
+  RuleFiring,
+  RuleFiringList,
+  RuleList,
+  RulePublishResponse,
+  RuleRetireResponse,
+  RuleSignatureRequest,
+  RuleState,
+  SnapshotActionResponse,
+  SnapshotDiff,
+  SnapshotDropRequest,
+  SnapshotList,
+  SnapshotState,
+  SnapshotTakeRequest,
+} from "@/lib/types";
+
 /**
  * The one way this app talks to Athanor.
  *
@@ -70,4 +90,61 @@ export const api = {
    *  rather than in a query string somebody's proxy would log. */
   del: <T>(path: string, body?: unknown) =>
     request<T>(path, { method: "DELETE", body: body === undefined ? undefined : JSON.stringify(body) }),
+};
+
+function qs(entries: Record<string, string | number | undefined>): string {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(entries)) {
+    if (value !== undefined && String(value).trim() !== "") {
+      params.set(key, String(value).trim());
+    }
+  }
+  const s = params.toString();
+  return s ? `?${s}` : "";
+}
+
+export const rulesApi = {
+  list: (params?: { lineage?: string; state?: RuleState }) =>
+    api.get<RuleList>(`/athanor/rules${qs({ lineage: params?.lineage, state: params?.state })}`),
+  firings: (params?: { rule?: string; limit?: number }) =>
+    api.get<RuleFiringList>(`/athanor/rules/firings${qs({ rule: params?.rule, limit: params?.limit })}`),
+  draft: (req: RuleDraftRequest) => {
+    const body: Record<string, unknown> = {
+      id: req.id.trim(),
+      text: req.text.trim(),
+    };
+    if (req.name?.trim()) body.name = req.name.trim();
+    if (req.note?.trim()) body.note = req.note.trim();
+    if (req.confidence !== undefined) body.confidence = req.confidence;
+    if (req.weight !== undefined) body.weight = req.weight;
+    return api.post<Rule>("/athanor/rules", body);
+  },
+  publish: (id: string, req: RuleSignatureRequest = {}) =>
+    api.post<RulePublishResponse>(`/athanor/rules/${encodeURIComponent(id)}:publish`, req),
+  retire: (id: string, req: RuleSignatureRequest = {}) =>
+    api.post<RuleRetireResponse>(`/athanor/rules/${encodeURIComponent(id)}:retire`, req),
+  apply: (id: string, req: RuleApplyRequest) =>
+    api.post<RuleFiring>(`/athanor/rules/${encodeURIComponent(id)}:apply`, req),
+};
+
+export const snapshotsApi = {
+  list: (params?: { state?: SnapshotState; limit?: number }) =>
+    api.get<SnapshotList>(`/athanor/snapshots${qs({ state: params?.state, limit: params?.limit })}`),
+  take: (req: SnapshotTakeRequest) =>
+    api.post<SnapshotActionResponse>("/athanor/snapshots", req),
+  drop: (name: string, req: SnapshotDropRequest) =>
+    api.post<SnapshotActionResponse>(`/athanor/snapshots/${encodeURIComponent(name)}:drop`, req),
+  diff: (params: {
+    from: string;
+    to: string;
+    limit?: number;
+    cursor?: string;
+    node_types?: string;
+    edge_types?: string;
+  }) => api.get<SnapshotDiff>(`/athanor/snapshots/diff${qs(params)}`),
+};
+
+export const healthApi = {
+  get: (windowDays?: number) =>
+    api.get<BrainHealthSummary>(`/athanor/health${qs({ window_days: windowDays })}`),
 };

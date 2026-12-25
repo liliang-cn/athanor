@@ -1,5 +1,18 @@
 import { NavLink, Outlet } from "react-router-dom";
-import { Boxes, ClipboardCheck, Download, Network, BookMarked, Gavel, LogOut, Moon, Sun } from "lucide-react";
+import {
+  Activity,
+  BookMarked,
+  Boxes,
+  Camera,
+  ClipboardCheck,
+  Download,
+  Gavel,
+  LogOut,
+  Moon,
+  Network,
+  Scale,
+  Sun,
+} from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useSession } from "@/lib/session";
@@ -37,7 +50,10 @@ const NAV = [
   { to: "/import", label: "Import", icon: Download },
   { to: "/graph/", label: "Graph", icon: Network, external: true },
   { to: "/ontology", label: "Ontology", icon: BookMarked },
+  { to: "/rules", label: "Rules", icon: Scale },
+  { to: "/snapshots", label: "Snapshots", icon: Camera },
   { to: "/decisions", label: "Decisions", icon: Gavel },
+  { to: "/health", label: "Health", icon: Activity },
 ];
 
 function useTheme() {
@@ -130,7 +146,7 @@ export function Layout() {
         </div>
       </main>
 
-      <nav className="bg-card fixed inset-x-0 bottom-0 z-30 grid grid-cols-6 border-t md:hidden">
+      <nav className="bg-card fixed inset-x-0 bottom-0 z-30 flex overflow-x-auto border-t md:hidden">
         {NAV.map(({ to, label, icon: Icon, end, external }) => {
           const inner = (
             <>
@@ -138,7 +154,7 @@ export function Layout() {
               <span className="truncate text-[10px] leading-tight">{label}</span>
             </>
           );
-          const base = "flex min-h-14 flex-col items-center justify-center gap-1 px-1";
+          const base = "flex min-h-14 min-w-16 flex-1 shrink-0 flex-col items-center justify-center gap-1 px-1.5";
           return external ? (
             <a key={to} href={to} className={cn(base, "text-foreground/70")}>
               {inner}

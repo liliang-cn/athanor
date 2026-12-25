@@ -60,6 +60,7 @@ export interface ContractTally {
    *  contract) and `verified` (the decisions, which carry a signed one), and
    *  both readings were wrong in opposite directions. */
   bookkeeping: TallySlice;
+  unknown?: Record<string, TallySlice>;
 }
 
 export interface GradedRecord {
@@ -348,4 +349,325 @@ export interface OntologyVersion {
 
 export interface OntologyList {
   versions: OntologyVersion[] | null;
+}
+
+/* ------------------------------------------------------------------- rules */
+
+export type RuleState = "draft" | "published" | "retired";
+
+export interface Rule {
+  id: string;
+  lineage: string;
+  state: RuleState;
+  parent?: string;
+  text: string;
+  name?: string;
+  confidence?: number;
+  weight?: number;
+  metadata?: Record<string, string>;
+  note?: string;
+  created_by?: string;
+  created_at: string;
+  published_by?: string;
+  published_at?: string;
+  retired_at?: string;
+}
+
+export interface RuleList {
+  rules: Rule[] | null;
+}
+
+export interface RuleDerived {
+  edge_id: string;
+  from: string;
+  to: string;
+  type: string;
+  confidence?: number;
+  supports?: string[];
+}
+
+export interface RuleFiring {
+  act?: string;
+  rule: string;
+  lineage: string;
+  by: string;
+  actor: string;
+  at: string;
+  note?: string;
+  dry_run?: boolean;
+  document?: string;
+  iterations: number;
+  candidates: number;
+  created?: string[];
+  unchanged?: string[];
+  deleted?: string[];
+  edges?: RuleDerived[];
+  unresolved?: string[];
+  ledger_error?: string;
+}
+
+export interface RuleFiringList {
+  firings: RuleFiring[] | null;
+}
+
+export interface RuleDraftRequest {
+  id: string;
+  text: string;
+  name?: string;
+  note?: string;
+  confidence?: number;
+  weight?: number;
+}
+
+export interface RuleSignatureRequest {
+  by?: string;
+  note?: string;
+}
+
+export interface RulePublishResponse {
+  rule: Rule;
+  retired?: string;
+  by: string;
+}
+
+export interface RuleRetireResponse {
+  rule: Rule;
+  by: string;
+}
+
+export interface RuleApplyRequest {
+  by: string;
+  note?: string;
+  document?: string;
+  dry_run?: boolean;
+  delete_existing?: boolean;
+  max_iterations?: number;
+  max_derived?: number;
+}
+
+/* --------------------------------------------------------------- snapshots */
+
+export type SnapshotState = "kept" | "dropped";
+
+export interface SnapshotCounts {
+  nodes: number;
+  edges: number;
+  orphans: number;
+}
+
+export interface SnapshotFooting {
+  ontologies?: Record<string, string>;
+  loads?: string[];
+  more_loads?: boolean;
+  load_count?: number;
+}
+
+export interface Snapshot {
+  name: string;
+  at: string;
+  state: SnapshotState;
+  actor: string;
+  by?: string;
+  note?: string;
+  counts: SnapshotCounts;
+  grades: ContractTally;
+  footing: SnapshotFooting;
+  replaced?: string;
+  dropped_actor?: string;
+  dropped_by?: string;
+  dropped_at?: string;
+  drop_note?: string;
+}
+
+export interface SnapshotList {
+  snapshots: Snapshot[] | null;
+  count: number;
+}
+
+export interface SnapshotTakeRequest {
+  name: string;
+  by: string;
+  note?: string;
+  replace?: boolean;
+}
+
+export interface SnapshotDropRequest {
+  by: string;
+  note?: string;
+}
+
+export interface SnapshotActionResponse {
+  snapshot: Snapshot;
+  decision?: string;
+  ledger_error?: string;
+}
+
+export type SnapshotChangeKind = "added" | "withdrawn" | "regraded" | "changed";
+
+export interface SnapshotChange {
+  id: string;
+  kind: SnapshotChangeKind;
+  edge: boolean;
+  type?: string;
+  label?: string;
+  from?: string;
+  to?: string;
+  was_grade?: string;
+  now_grade?: string;
+  fell?: boolean;
+}
+
+export interface SnapshotDiffCounts {
+  added: number;
+  withdrawn: number;
+  regraded: number;
+  changed: number;
+  fell: number;
+}
+
+export interface SnapshotDiff {
+  from: Snapshot;
+  to: Snapshot;
+  changes: SnapshotChange[];
+  counts: SnapshotDiffCounts;
+  next_cursor?: string;
+  truncated?: boolean;
+}
+
+/* ------------------------------------------------------------------ health */
+
+export interface DayCount {
+  day: string;
+  nodes: number;
+  edges: number;
+}
+
+export interface ProducerGrowth {
+  producer: string;
+  nodes: number;
+  edges: number;
+  days?: DayCount[];
+  peak_day?: string;
+  peak: number;
+  baseline_median: number;
+  spike: boolean;
+}
+
+export interface GrowthHealthCheck {
+  alert: boolean;
+  producers?: ProducerGrowth[];
+}
+
+export interface NodeDegree {
+  node_id: string;
+  label: string;
+  degree: number;
+  hub: boolean;
+}
+
+export interface DegreeHealthCheck {
+  alert: boolean;
+  median_out: number;
+  median_in: number;
+  top_out?: NodeDegree[];
+  top_in?: NodeDegree[];
+}
+
+export interface SupersessionDay {
+  day: string;
+  closed_facts: number;
+  versions: number;
+  retractions: number;
+  total: number;
+  spike: boolean;
+}
+
+export interface SupersessionHealth {
+  alert: boolean;
+  days?: SupersessionDay[];
+}
+
+export interface TemporalViolation {
+  kind: string;
+  subject: string;
+  relation: string;
+  edge_ids: string[];
+  objects?: string[];
+}
+
+export interface TemporalInvariantCheck {
+  alert: boolean;
+  single_valued_types?: string[];
+  violations?: TemporalViolation[];
+}
+
+export interface EmbedderStatus {
+  configured: boolean;
+  healthy: boolean;
+  last_error?: string;
+  failing_since?: string;
+  last_success?: string;
+  memories_without_vector: number;
+}
+
+export interface OntologyCoverageHealth {
+  schema_id: string;
+  declared_object_types: number;
+  populated_object_types: number;
+  declared_link_types: number;
+  populated_link_types: number;
+  coverage_ratio: number;
+}
+
+export interface FreshnessHealth {
+  live_nodes: number;
+  median_age_hours: number;
+  max_age_hours: number;
+}
+
+export interface RecallLatencyHealth {
+  sample_count: number;
+  p50_ms: number;
+  p95_ms: number;
+  p99_ms: number;
+}
+
+export interface TemporalCoverageHealth {
+  entity_relations_total: number;
+  active_relations: number;
+  closed_relations: number;
+  timed_relations: number;
+  timed_relation_ratio: number;
+  negative_relations: number;
+  memory_supersedes_edges: number;
+  predicate_counts?: Record<string, number>;
+}
+
+export interface GraphHealthReport {
+  now: string;
+  window_days: number;
+  healthy: boolean;
+  alerts: string[];
+  growth: GrowthHealthCheck;
+  degree: DegreeHealthCheck;
+  supersession: SupersessionHealth;
+  temporal: TemporalInvariantCheck;
+  embedder: EmbedderStatus;
+  ontology_coverage?: OntologyCoverageHealth;
+  freshness?: FreshnessHealth;
+  recall_latency?: RecallLatencyHealth;
+  temporal_coverage?: TemporalCoverageHealth;
+}
+
+export interface BrainHealthSummary {
+  healthy: boolean;
+  checked_at: string;
+  alerts: string[];
+  loaded_graphs: number;
+  active_follows: number;
+  total_follows: number;
+  ledger_decisions: number;
+  graph_health?: GraphHealthReport;
+  contract_tally?: ContractTally;
+  errors?: string[];
 }

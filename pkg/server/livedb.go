@@ -432,6 +432,7 @@ func (s *Server) handleLivedbRuns(w http.ResponseWriter, r *http.Request) {
 			livedbError(w, err, dsn)
 			return
 		}
+		s.emitLivedbDrift(report)
 		writeJSON(w, http.StatusOK, report)
 
 	default:

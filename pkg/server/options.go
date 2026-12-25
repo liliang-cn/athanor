@@ -1,6 +1,8 @@
 package server
 
 import (
+	"time"
+
 	"github.com/liliang-cn/alchemy/pkg/cache"
 	"github.com/liliang-cn/alchemy/pkg/service"
 	"github.com/liliang-cn/cortexdb/v2/pkg/cortexdb"
@@ -76,6 +78,16 @@ type Options struct {
 	// CacheCapacity bounds the default in-process extraction cache. Zero takes
 	// the default (4096); negative disables caching when Cache is nil.
 	CacheCapacity int
+
+	// Webhook configures operational event notifications (review holds,
+	// LiveDB schema drift, brain health alerts, and test pings). Empty URL
+	// disables webhook delivery.
+	Webhook WebhookConfig
+
+	// SnapshotEvery, when > 0, runs a background scheduler that periodically
+	// takes a named snapshot (`auto-YYYYMMDD-HHMMSS`) signed by
+	// "athanor-scheduler". Zero disables scheduled snapshots.
+	SnapshotEvery time.Duration
 }
 
 const defaultCacheCapacity = 4096
